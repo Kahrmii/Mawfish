@@ -427,6 +427,8 @@ async function deepen(base, target, token) {
     const sc = { myScore: base.myScore, oppScore: base.oppScore };
     const tasks = moves.map((_, i) => ({ type: "values", board: base.board, my: base.my, oppHands, plies, indices: [i], ...sc }));
     if (base.swapsLeft > 0 && base.my.length) tasks.push({ type: "swaps", board: base.board, my: base.my, oppHands, plies, locked: base.locked, ...sc });
+    // freiwilliges „Trade all & end turn“ nur kurz vor Schluss (sonst nie sinnvoll und teuer)
+    const passIdx = base.my.length && E.emptyCount(base.board) <= 6 ? tasks.push({ type: "pass", board: base.board, my: base.my, oppHands, plies, ...sc }) - 1 : -1;
     const progress = (d, n) => {
       if (token !== searchToken || !shown) return;
       $("deepNote").textContent = `Thinking ${plies} moves ahead … ${d}/${n} done`;
@@ -451,9 +453,10 @@ async function deepen(base, target, token) {
     const valued = moves.map((mv, i) => E.withWin({ ...mv, value: out[i].values[i] }, out[i].plain ? out[i].plain[i] : null));
     const sorted = E.finalize(base.board, base.my, oppHands, valued);
     const best = sorted.length ? sorted[0].value : 0;
-    const sw = tasks.length > moves.length ? out[moves.length].swaps : [];
+    const sw = base.swapsLeft > 0 && base.my.length ? out[moves.length].swaps : [];
+    const pass = passIdx >= 0 ? E.withWin({ pass: true, value: best + out[passIdx].delta }, null) : null;
     const swaps = sw.map(s => E.withWin({ card: s.card, value: best + s.delta }, null)).sort((a, b) => b.value - a.value);
-    shown = { moves: sorted, swaps, sampled: oppHands.length > 1 ? oppHands.length : 0,
+    shown = { moves: sorted, swaps, pass, sampled: oppHands.length > 1 ? oppHands.length : 0,
       ms: Date.now() - t0, depthDone: plies, target, preliminary: plies < target };
     showResult(shown);
     if (plies < target) $("deepNote").textContent = `Thinking ${plies + 1} moves ahead …`;
@@ -464,12 +467,18 @@ async function deepen(base, target, token) {
 setInterval(() => { if ($("overlayOn").checked) sendOverlay(); }, 1500);   // Empfehlung ändert sich auch ohne neues Bild
 // Kurzer Grund für die Empfehlung (eine Zeile, fürs Overlay und unter der Empfehlung)
 let lastReason = "", lastBest = null;
+const TRADE_ALL_BTN = { x0: 1652, y0: 720, x1: 1915, y1: 755 };   // „Trade all & end turn“ im Bezugsbild
 const TRADE_PILE = { x0: 1462, y0: 580, x1: 1592, y1: 703 };   // „Drag here to trade a card“ im Bezugsbild
 function reasonText(r) {
   const { moves, swaps } = r, bm = moves[0], bs = swaps[0];
   const plain = h => String(h).replace(/<[^>]+>/g, "");
   if (!bm && !(bs && true)) return "no card can be played";
-  if (bs && (!bm || bs.value > bm.value + 0.5)) {
+  const ps = r.pass;
+  if (ps && bm && swapWins(ps, bm) && (!swapWins(bs, bm) || swapWins(ps, bs))) {
+    const d = ps.win !== undefined && bm.win !== undefined ? `${Math.round((ps.win - bm.win) * 100)} % more win chance` : `${fmt(ps.value - bm.value).replace("+", "")} points better`;
+    return `every card you can play opens a slot for the opponent – passing makes them open one for you (${d} than ${plain(moveText(bm))})`;
+  }
+  if (swapWins(bs, bm)) {
     if (!bm) return `no card can be played – trading the ${LONG[bs.card]} keeps your turn alive`;
     const next = swaps[1] ? `, better than trading the ${LONG[swaps[1].card]}` : "";
     const wd = bs.win !== undefined && bm.win !== undefined ? Math.round((bs.win - bm.win) * 100) : 0;
@@ -505,12 +514,22 @@ function tieOrder(moves) {
   eq.forEach(m => { m.tied = eq.length; });
   return eq.concat(moves.filter(m => !eq.includes(m)));
 }
+// Tauschen besser als der beste Zug? Mit Gewinnchance (Spielende in Sicht) zählt die, sonst die Bilanz.
+function swapWins(bs, bm) {
+  if (!bs) return false;
+  if (!bm) return true;
+  if (bs.win !== undefined && bm.win !== undefined) return bs.win > bm.win + 0.02;
+  return bs.value > bm.value + 0.5;
+}
 function showResult(r) {
   const res = $("result");
   r.moves = tieOrder(r.moves);
   const { moves, swaps } = r;
   const bestMove = moves[0], bestSwap = swaps[0];
-  const swapBetter = bestSwap && (!bestMove || bestSwap.value > bestMove.value + 0.5);
+  let swapBetter = swapWins(bestSwap, bestMove);
+  // freiwilliges „Trade all & end turn“: nur wenn es klar besser ist als der beste Zug UND der beste Tausch
+  const pass = r.pass, passBetter = !!(pass && bestMove && swapWins(pass, bestMove) && (!swapBetter || swapWins(pass, bestSwap)));
+  if (passBetter) swapBetter = false;
   let html = "";
   // Zwischenstand der Vertiefung: deutlich als vorläufig kennzeichnen, die Empfehlung kann sich noch ändern
   const label = r.preliminary ? `<span class="prelim">Preliminary (${r.depthDone} moves ahead, still thinking):</span>` : "Best move:";
@@ -520,6 +539,10 @@ function showResult(r) {
     // Häufigster Grund für einen Irrtum hier: ein Joker ist dem falschen Spieler zugeordnet
     const stealable = [...new Set(state.my)].filter(c => c !== J && state.board[c] === JM);
     if (stealable.length) html += `<div class="plan">If the game won't let you: the joker on ${stealable.map(c => LONG[c]).join(" / ")} is probably the opponent's – click it on the board to mark it, then you can steal it.</div>`;
+  } else if (passBetter) {
+    html += `<div class="result-best">${label} <b>Trade all & end turn</b> (free) – ` +
+      (pass.win !== undefined ? `win chance ${pct(pass.win)}` : `balance ${fmt(pass.value)}`) +
+      ` instead of ${pass.win !== undefined ? pct(bestMove.win) : fmt(bestMove.value)} for ${moveText(bestMove)}.</div>`;
   } else if (swapBetter) {
     html += `<div class="result-best">${label} <b>trade ${LONG[bestSwap.card]}</b> (−1 point), then recalculate. ` +
       (bestSwap.win !== undefined ? `Win chance ${pct(bestSwap.win)}.` : `Expected balance ${fmt(bestSwap.value)}.`) + `</div>`;
@@ -533,7 +556,7 @@ function showResult(r) {
   }
   lastReason = reasonText(r);
   // fürs Overlay: welche Karte wohin (Tausch: Karte + Tauschstapel)
-  lastBest = swapBetter ? { card: bestSwap.card, trade: true }
+  lastBest = passBetter ? { tradeAll: true } : swapBetter ? { card: bestSwap.card, trade: true }
     : bestMove ? { card: bestMove.kind === "joker" ? J : bestMove.card, slot: bestMove.slot || bestMove.card } : null;
   if (lastReason) html += `<div class="plan">Why: ${lastReason}</div>`;
   html += `<p class="note" id="deepNote" style="color:var(--accent)"></p>`;
@@ -547,6 +570,7 @@ function showResult(r) {
     });
     html += `</table>`;
   }
+  if (pass) html += `<p class="note" style="margin-top:12px"><b>Trade all & end turn</b> (free): ${pass.win !== undefined ? pct(pass.win) + " win" : "balance " + fmt(pass.value)}</p>`;
   if (swaps.length) {
     html += `<p class="note" style="margin-top:12px"><b>Trade options</b> (expected balance incl. −1 point): ` +
       swaps.map(s => `${LONG[s.card]} ${s.win !== undefined ? pct(s.win) + " win" : fmt(s.value)}`).join(" · ") + `</p>`;
@@ -564,7 +588,7 @@ function showResult(r) {
   res.innerHTML = html;
   const more = res.querySelector("details.more");
   if (more) more.ontoggle = () => { movesOpen = more.open; };
-  renderBoard(swapBetter ? null : bestMove);
+  renderBoard(swapBetter || passBetter ? null : bestMove);
 
   const ap = $("apply");
   if (ap) ap.onclick = () => {
@@ -655,9 +679,19 @@ function applyRecognition(res) {
     // Nur aus sicher erkannten Bildern; so übernommene Felder bleiben korrigierbar, bis ein Log-Zug sie betrifft.
     const g = TAU.game, lb = g.board;
     g.fromImage = g.fromImage || {};
+    const fiBefore = Object.keys(g.fromImage).sort().join() + "|" + lb.join("");
     if (sure) for (let s = 1; s <= 13; s++) {
-      if (board[s] && (!lb[s] || g.fromImage[s])) { lb[s] = board[s]; g.fromImage[s] = true; g.joined = true; }
+      if (board[s] && (!lb[s] || g.fromImage[s])) {
+        if (!g.fromImage[s]) { g.fiAt = g.fiAt || {}; g.fiAt[s] = (g.hist || []).length; }
+        lb[s] = board[s]; g.fromImage[s] = true;
+      }
       else if (!board[s] && g.fromImage[s]) { lb[s] = EMPTY; delete g.fromImage[s]; }
+    }
+    if (!(g.hist && g.hist.length) && Object.keys(g.fromImage).length >= 3) g.joined = true;
+    // Startkarte (bzw. Bild-Karten) neu dabei: Punkte der bisherigen Züge mit ihr neu berechnen
+    if (Object.keys(g.fromImage).sort().join() + "|" + lb.join("") !== fiBefore && !g.joined) {
+      tauRescore(g);
+      $("myScore").value = g.score.me; $("oppScore").value = g.score.opp;
     }
     board.splice(0, 14, ...lb);
   }
@@ -722,6 +756,31 @@ function setTurn(turn) {
   if (state.turn === "me" && turn) state.locked = [];
   state.turn = turn;
 }
+// Punkte aus allen Log-Zügen neu berechnen. Karten, die nur das Bild kennt (Startkarte, bei einem
+// beigetretenen Spiel die früheren Züge), liegen dabei von Anfang an – sonst stimmen 7/4/2 nicht.
+// Gibt die Punkte des letzten Zugs zurück.
+// Zu Spielbeginn liegt eine zufällige Startkarte auf dem Brett, die nicht im Log steht – eine Bild-Karte
+// allein heißt also nicht „beigetreten“. Beigetreten: schon vor dem ersten Log-Zug ≥ 3 Karten im Bild
+// (eine Startkarte + höchstens eine, die das Bild vor dem Log-Eintrag zeigt).
+function tauRescore(g) {
+  // Bild-Karten kommen an der Stelle dazu, an der sie zuerst gesehen wurden (fiAt = Anzahl Log-Züge da)
+  const b = Array(14).fill(EMPTY), fi = Object.keys(g.fromImage || {}), at = g.fiAt || {};
+  const sc = { me: 0, opp: 0 };
+  let last = 0;
+  (g.hist || []).forEach((h, i) => {
+    for (const s of fi) if ((at[s] || 0) === i) b[s] = g.board[s];
+    rescoreStep(h);
+  });
+  function rescoreStep(h) {
+    if (h.trade) { sc[h.who] -= 1; return; }
+    const onJoker = h.rank !== J && (b[h.s] === JM || b[h.s] === JO);
+    last = onJoker && !TAU_STEAL_POINTS ? 0 : E.slotScore(b, h.s);
+    b[h.s] = h.rank === J ? (h.who === "me" ? JM : JO) : CARD;
+    sc[h.who] += last;
+  }
+  if (!g.joined) g.score = sc;   // beigetreten: die Punkte davor kennt das Log nicht (dann nur dazuzählen)
+  return last;
+}
 function tauActive() { return TAU.ok && TAU.game && !TAU.game.over; }
 function tauLine(line) {
   if (line.includes("MatchResultTauPoker.swf") || /: (END_GAME|FORCE_END_GAME)$/.test(line)) {
@@ -752,15 +811,23 @@ function tauLine(line) {
   if (what === "PLAY_CARD") {
     const h = TAU.hov[who]; if (!h) return;
     const [id, s] = h, rank = id > 52 ? J : (id - 1) % 13 + 1;
-    const onJoker = g.board[s] === JM || g.board[s] === JO;
-    const pts = onJoker && !TAU_STEAL_POINTS ? 0 : E.slotScore(g.board, s);
+    // Stehlen nur mit einer echten Karte auf einem Joker, den das Log selbst kennt. Steht dort ein Joker
+    // nur laut Bild, zeigte das Bild diesen Zug schon vor dem Log-Eintrag (sonst 0 statt 7 Punkte).
+    const fromImg = !!(g.fromImage && g.fromImage[s]);
+    if (fromImg) { delete g.fromImage[s]; g.board[s] = EMPTY; }
+    const onJoker = rank !== J && (g.board[s] === JM || g.board[s] === JO);
+    g.hist = g.hist || [];
+    g.hist.push({ who, rank, s });
     g.board[s] = rank === J ? (who === "me" ? JM : JO) : CARD;
-    if (g.fromImage) delete g.fromImage[s];
-    g.score[who] += pts; g.plays++; g.turn = other(who); TAU.hov[who] = null;
+    const pts = tauRescore(g);
+    if (g.joined) g.score[who] += pts;
+    g.plays++; g.turn = other(who); TAU.hov[who] = null;
     g.ev[who].push({ act: onJoker ? "steal" : "place", played: rank, slot: s });
     g.last = { who, rank, slot: s, pts, steal: onJoker };
   } else if (what === "EXCHANGE_CARD") {
-    g.score[who] -= 1; g.trades[who]++; g.ev[who].push({ act: "trade" });
+    g.hist = g.hist || []; g.hist.push({ who, trade: true });
+    g.trades[who]++; tauRescore(g); if (g.joined) g.score[who] -= 1;
+    g.ev[who].push({ act: "trade" });
   } else if (what === "DISCARD_CARD") {
     g.turn = other(who); g.ev[who].push({ act: "trade all" });
   } else return;
@@ -1244,7 +1311,9 @@ function sendOverlay(res) {
         width: e.state === "empty" ? 1 : 2 });
     }
     // empfohlener Zug: Karte und Zielfeld (bzw. Tauschstapel) kräftig orange hervorheben
-    if (r && lastBest && state.turn === "me") {
+    if (r && lastBest && lastBest.tradeAll && state.turn === "me")
+      items.push({ ...TRADE_ALL_BTN, color: "#ff9f1a", width: 4, label: "", hl: true });
+    else if (r && lastBest && state.turn === "me") {
       const HL = "#ff9f1a";
       const cand = r.my.filter(e => e.state === "card" && e.label === lastBest.card);
       const card = (lastBest.trade && cand.find(e => !state.locked.includes(e.label))) || cand[0];

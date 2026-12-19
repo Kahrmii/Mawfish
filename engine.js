@@ -328,6 +328,20 @@ function portauEngine(self) {
     return evaluateSwaps(board, my, sh, r, locked).map(s => ({ card: s.card, delta: s.value - base }));
   }
 
+  // „Trade all & end turn“ freiwillig (auch mit spielbaren Karten): Hand abwerfen, 4 neue, Gegner ist dran.
+  // Lohnt sich vor allem kurz vor Schluss (Gegner zwingen, ein Feld zu öffnen). Gleicher Horizont wie Tausch.
+  function passDelta(board, my, oppHands, plies) {
+    const sh = oppHands.length > 4 ? oppHands.slice(0, 4) : oppHands;
+    const r = plies <= 3 ? plies : (plies % 2 ? 3 : 4);
+    const m = evaluate(board, my, sh, r);
+    const base = m.length ? m[0].value : 0;
+    let ev = 0;
+    for (const opp of sh) {
+      const S = makeSearch(r);
+      ev += S.passTurn(board, my, opp, 0, r, 0, S.key(board, my, opp, 0, r)) / sh.length;
+    }
+    return ev - base;
+  }
   // Spielstand und Endspiel-Modus für diese Anfrage setzen
   function setContext(req) {
     CTX = { d0: (req.myScore || 0) - (req.oppScore || 0),
@@ -353,6 +367,7 @@ function portauEngine(self) {
     if (req.type) setContext(req);
     if (req.type === "values") return { id: req.id, values: evaluateValues(req.board, req.my, req.oppHands, req.plies, req.indices),
       plain: CTX.B ? evaluateValues(req.board, req.my, req.oppHands, req.plies, req.indices, true) : null, winMode: CTX.B };
+    if (req.type === "pass") return { id: req.id, delta: passDelta(req.board, req.my, req.oppHands, req.plies) };
     if (req.type === "swaps") return { id: req.id, swaps: swapDeltas(req.board, req.my, req.oppHands, req.plies, req.locked) };
     return analyse(req);
   }
