@@ -63,7 +63,8 @@ class Overlay:
         h = own_hwnd(self.root)
         style = user32.GetWindowLongW(h, GWL_EXSTYLE)
         user32.SetWindowLongW(h, GWL_EXSTYLE, style | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
-        self.data, self.geo, self.drawn, self.fails, self.visible = {}, None, None, 0, True
+        user32.ShowWindow(h, 0)   # erst zeigen, wenn Warframe vorne ist
+        self.data, self.geo, self.drawn, self.fails, self.visible = {}, None, None, 0, False
         self.tick()
 
     def fetch(self):
@@ -83,7 +84,9 @@ class Overlay:
         # nur über dem Spiel zeigen, wenn Warframe vorne ist (nicht über anderen Programmen)
         show = g is not None and user32.GetForegroundWindow() == g[0]
         if show != self.visible:
-            (self.root.deiconify if show else self.root.withdraw)()
+            # Ein-/Ausblenden direkt über Windows OHNE Aktivieren: Tk-deiconify holt sich den Fokus –
+            # dann bekommt Warframe keine Maus/Tastatur mehr
+            user32.ShowWindow(own_hwnd(self.root), 4 if show else 0)   # SW_SHOWNOACTIVATE / SW_HIDE
             self.visible = show
         if show:
             geo = f"{g[3]}x{g[4]}+{g[1]}+{g[2]}"
@@ -92,7 +95,7 @@ class Overlay:
                 self.geo = geo
                 self.drawn = None
             # Position direkt über Windows setzen (Tk übernimmt sie bei rahmenlosen Fenstern nicht zuverlässig)
-            user32.SetWindowPos(own_hwnd(self.root), -1, g[1], g[2], g[3], g[4], 0x10)   # HWND_TOPMOST, SWP_NOACTIVATE
+            user32.SetWindowPos(own_hwnd(self.root), -1, g[1], g[2], g[3], g[4], 0x10 | 0x200)   # HWND_TOPMOST, NOACTIVATE, NOOWNERZORDER
             key = (geo, self.data.get("t"), time.time() - self.data.get("recv", 0) > STALE)
             if key != self.drawn:
                 self.draw(g[3], g[4], key[2])
