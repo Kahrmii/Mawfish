@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portau Advisor</title>
+<style>
+  :root {
+    --bg: #14161b; --panel: #1d2028; --panel2: #262a34; --line: #343946;
+    --text: #e8e9ec; --muted: #9aa0ad; --accent: #d9a441; --good: #4cb782;
+    --bad: #e06c6c; --joker: #a77bd8; --opp: #5d9bd6;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .04em; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px; margin-bottom: 14px; }
+  .board { display: grid; grid-template-columns: repeat(13, 1fr); gap: 6px; }
+  .slot { position: relative; aspect-ratio: 2/3; border-radius: 7px; border: 2px dashed var(--line);
+    background: var(--panel2); color: var(--muted); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; cursor: pointer; user-select: none;
+    font-weight: 700; font-size: 18px; min-width: 0; }
+  .slot small { font-size: 10px; font-weight: 500; }
+  .slot .lbl { position: absolute; top: 3px; left: 5px; font-size: 10px; color: var(--muted); font-weight: 500; }
+  .slot.card { border: 2px solid #cfd3dc; background: #f3f1ea; color: #1b1d22; }
+  .slot.joker-me { border: 2px solid var(--joker); background: #3a2b4d; color: #e9dcfb; }
+  .slot.joker-opp { border: 2px solid var(--opp); background: #22344a; color: #d8e8fb; }
+  .slot.best { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .slot .hint { position: absolute; bottom: 3px; font-size: 10px; font-weight: 600; }
+  .hint.p7 { color: var(--good); } .hint.p4 { color: var(--accent); } .hint.p2 { color: var(--muted); }
+  .legend { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; }
+    .board { gap: 3px; } .slot { font-size: 13px; } .slot .lbl, .slot .hint { display: none; } }
+  .hand { display: flex; gap: 6px; flex-wrap: wrap; min-height: 54px; margin-bottom: 10px; }
+  .chip { width: 40px; height: 54px; border-radius: 6px; background: #f3f1ea; color: #1b1d22;
+    font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    border: 2px solid #cfd3dc; }
+  .chip.j { background: #3a2b4d; color: #e9dcfb; border-color: var(--joker); }
+  .chip.locked { position: relative; border-color: var(--opp); }
+  .chip.locked::after { content: "↻"; position: absolute; top: -2px; right: 2px; font-size: 11px; color: var(--opp); }
+  .chip.unk { background: var(--panel2); color: var(--muted); border: 2px dashed var(--line); cursor: default; }
+  .chip:hover:not(.unk) { filter: brightness(.85); text-decoration: line-through; }
+  .picker { display: flex; gap: 4px; flex-wrap: wrap; }
+  .picker button { min-width: 34px; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 9px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); color: #1b1d22; border-color: var(--accent); font-weight: 700; }
+  button.live { background: var(--good); color: #10241a; border-color: var(--good); font-weight: 700; }
+  .controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .controls label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+  input[type=number], select { background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: inherit; }
+  input[type=number] { width: 70px; }
+  input[type=text] { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 7px; font: inherit; }
+  .note { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  .result-best { font-size: 18px; margin-bottom: 10px; }
+  .result-best b { color: var(--accent); }
+  .prelim { font-size: 14px; color: var(--muted); }
+  .plan { color: var(--muted); font-size: 14px; margin: -4px 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.top td { background: rgba(217,164,65,.09); }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 6px; border-radius: 4px;
+    background: var(--panel2); color: var(--muted); margin: 1px 3px 1px 0; }
+  .tag.warn { color: var(--bad); } .tag.ok { color: var(--good); }
+  .busy { color: var(--muted); }
+  #status { font-size: 14px; color: var(--muted); }
+  #status.ok { color: var(--good); } #status.err { color: var(--bad); }
+  .loginfo { font-size: 13px; color: var(--muted); margin-left: auto; }
+  .loginfo.on { color: var(--good); } .loginfo.err { color: var(--bad); font-weight: 600; }
+  #preview { width: 100%; height: auto; border-radius: 6px; margin-top: 10px; display: none;
+    border: 1px solid var(--line); }
+  .detected { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
+  .detgroup { display: flex; gap: 6px; align-items: flex-end; }
+  .detgroup > span { color: var(--muted); font-size: 13px; margin-right: 4px; align-self: center; }
+  .det { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .det canvas { width: 46px; height: 62px; border-radius: 4px; border: 2px solid transparent; background: #000; }
+  .det.unsure canvas { border-color: var(--bad); }
+  .det select { padding: 2px 3px; font-size: 13px; }
+  details summary { cursor: pointer; color: var(--muted); }
+  .gameend { border-color: var(--accent); background: rgba(217,164,65,.08); }
+  .controls button + button { margin-left: -8px; }
+  ul.games { list-style: none; padding: 0; margin: 6px 0 0; font-size: 14px; }
+  ul.games li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+  ul.games .del { padding: 0 7px; margin-left: 6px; font-size: 13px; }
+  header.top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  header.top h1 { margin: 0 8px 0 0; }
+  .gamebar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .gamebar label { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 14px; }
+  .gamebar input[type=number] { width: 58px; }
+  .gamebar #reset { margin-left: auto; }
+  .reco { border-color: rgba(217,164,65,.45); }
+  .reco .result-best { margin-bottom: 4px; }
+  .handhead { display: flex; justify-content: space-between; align-items: center; }
+  .handhead h2 { margin: 0 0 8px; }
+  .handhead .edit { padding: 2px 9px; font-size: 13px; }
+  .hand { margin-bottom: 0; }
+  .picker { margin-top: 10px; }
+  details.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 10px; }
+  details.panel > summary { font-weight: 600; }
+  details.panel[open] > summary { margin-bottom: 4px; }
+  .sum { font-weight: 400; margin-left: 8px; font-size: 13px; }
+  details.more { margin-top: 10px; }
+  details.more > summary { font-size: 14px; }
+  details.more[open] > summary { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>Portau Advisor</h1>
+    <button id="liveBtn" class="primary">Share game window (live)</button>
+    <button id="fileBtn" title="Or paste a screenshot with Ctrl+V">Load screenshot</button>
+    <button id="rereadBtn" title="Read the game window again from scratch and recalculate the best move">↻ Re-read</button>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+    <span id="status">Share the window, load a screenshot or paste one with Ctrl+V.</span>
+    <span id="logInfo" class="loginfo" title="Board, score, trades and whose turn it is come straight from Warframe's log file (EE.log). The image recognition only reads the hands."></span>
+  </header>
+
+  <section>
+    <div class="board" id="board" title="Click a slot: empty → card → joker (yours) → joker (opponent's) → empty. The small number is what the slot is worth right now."></div>
+    <div class="gamebar">
+      <label>You <input type="number" id="myScore" value="0" min="0"></label>
+      <label>Opponent <input type="number" id="oppScore" value="0" min="0"></label>
+      <label title="Trading a card costs 1 point, max. 4 per game, not allowed with 0 points">Trades left <input type="number" id="swapsLeft" value="4" min="0" max="4"></label>
+      <button id="reset">New game</button>
+    </div>
+  </section>
+
+  <section id="gameEnd" class="gameend" style="display:none">
+    <div id="gameEndText"></div>
+    <div class="controls" style="margin-top:8px">
+      <button id="end-win">Win</button><button id="end-loss">Loss</button><button id="end-draw">Draw</button>
+      <button id="end-skip">Don't record</button>
+    </div>
+  </section>
+
+  <section class="reco">
+    <div id="result"><span class="busy">Enter your hand.</span></div>
+  </section>
+
+  <div class="row">
+    <section>
+      <div class="handhead"><h2>Your hand</h2><button class="edit" data-for="myPicker" title="Add cards by hand">Edit</button></div>
+      <div class="hand" id="myHand" title="Click a card to remove it"></div>
+      <div class="picker" id="myPicker" hidden></div>
+    </section>
+    <section>
+      <div class="handhead"><h2>Opponent's hand</h2><button class="edit" data-for="oppPicker" title="Add cards by hand">Edit</button></div>
+      <div class="hand" id="oppHand" title="Click a card to remove it. Unknown cards (?) are estimated from the cards not seen yet."></div>
+      <div class="picker" id="oppPicker" hidden></div>
+    </section>
+  </div>
+
+  <details class="panel" id="recoPanel">
+    <summary>Recognition – preview &amp; corrections</summary>
+    <canvas id="preview"></canvas>
+    <div class="detected" id="detected"></div>
+    <p class="note">Fix a misread hand card with its dropdown – the tool remembers it. Board cards are learned automatically. Red outline = uncertain.</p>
+  </details>
+
+  <details class="panel">
+    <summary>Win rate <span id="statsSummary" class="sum"></span> <span id="statsNote" class="sum" style="color:var(--bad)"></span></summary>
+    <div class="controls" style="margin-top:10px">
+      <label>Opponent
+        <select id="oppType"><option value="haus">House (stake 10,000)</option><option value="spieler">Player (stake 15,000)</option></select>
+      </label>
+      <span class="note" style="margin:0">Add manually:</span>
+      <button data-r="win" class="addgame">Win</button><button data-r="loss" class="addgame">Loss</button><button data-r="draw" class="addgame">Draw</button>
+    </div>
+    <table id="statsTable" style="margin-top:10px"></table>
+    <p class="note" id="streak"></p>
+    <ul id="lastGames" class="games"></ul>
+    <p class="note">At game end (all 13 slots filled) the tool suggests the result from the tracked points. Forfeiting counts as a loss. Saved to stats.json in the project folder.</p>
+  </details>
+
+  <details class="panel" id="drawPanel">
+    <summary>Draw log <span id="drawSummary" class="sum"></span></summary>
+    <div id="drawStats" style="margin-top:10px"></div>
+    <p class="note">Every card drawn from the deck (by you and the opponent) is logged with the board and the cards that could still be in the deck. "Expected" is what a fairly shuffled deck would give on average. Deviations only mean something after a few hundred draws; z = how many standard deviations off (|z| ≥ 2 is unusual, |z| ≥ 3 very unusual). With ~30 rows, one or two values around ±2 happen by chance; a real pattern shows up as |z| ≥ 3 or the same direction growing over time. Saved to draws.json in the project folder.
+      <button id="drawsExport">Export JSON</button></p>
+  </details>
+
+  <details class="panel">
+    <summary>Settings</summary>
+    <div class="controls" style="margin-top:10px">
+      <label>Lookahead
+        <select id="depth">
+          <option value="2">2 moves (you, opponent)</option>
+          <option value="3">3 moves (you, opponent, you)</option>
+          <option value="4">4 moves (you, opponent, you, opponent)</option>
+          <option value="5">5 moves</option>
+          <option value="6" selected>6 moves</option>
+        </select>
+      </label>
+      <label>Max. thinking time
+        <select id="thinkTime">
+          <option value="10">10 s</option>
+          <option value="30" selected>30 s</option>
+          <option value="60">60 s</option>
+          <option value="120">2 min</option>
+        </select>
+      </label>
+    </div>
+    <div class="controls" style="margin-top:10px">
+      <label><input type="checkbox" id="kiOn" checked> Read uncertain cards with AI (LM Studio)</label>
+      <label title="Draws the recognition boxes and the best move directly over the Warframe window (click-through). Only shown while Warframe is in front."><input type="checkbox" id="overlayOn"> Overlay on the game window (debug)</label>
+      <label title="Saves every new game frame with what was recognised and what the log knows into the folder frames/ – to improve recognition. Turn it off and delete afterwards."><input type="checkbox" id="framesOn"> Collect frames for training <span id="framesInfo" class="note"></span></label>
+      <button id="framesClear" type="button" style="display:none">Delete collected frames</button>
+      <label>Address <input type="text" id="kiUrl" style="width:150px"></label>
+      <label>Model <input type="text" id="kiModel" style="width:170px"></label>
+    </div>
+    <p class="note"><span id="learnedInfo"></span> <button id="forgetBtn">Clear learned templates</button></p>
+  </details>
+
+  <details class="panel">
+    <summary>Rules</summary>
+    <p class="note">13 slots A–K, each card only on its own slot, jokers on any free slot. 7 points exactly in the middle between the nearest occupied slots, 4 with unequal distance, 2 otherwise (Ace/King always 2). Stealing a joker: place the matching card on the opponent's joker, 0 points. Trading a card costs 1 point (max. 4 per game, not allowed with 0 points). Deck: 4 × 13 cards + 4 jokers.
+    The search plays out the next moves and weights every possible draw by its real probability.</p>
+  </details>
+</main>
+
+<script src="templates.js"></script>
+<script src="vision.js"></script>
+<script src="engine.js"></script>
+<script>
+"use strict";
+const E = window.PortauEngine, V = window.PortauVision;
+const J = 14, EMPTY = 0, CARD = 1, JM = 2, JO = 3;
+const NAMES = [null, "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "★"];
+const LONG = [null, "Ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Jack", "Queen", "King", "Joker"];
+const HAND_MAX = 4;
+
+// locked: Karten deiner Hand, die du per Tausch bekommen hast (dürfen nicht erneut getauscht werden)
+const state = { board: Array(14).fill(EMPTY), my: [], opp: [], locked: [] };
+const $ = id => document.getElementById(id);
+
+// ---------- Rechen-Worker ----------
+// Mehrere Worker rechnen die Wurzelzüge parallel (Ryzen 5600X: 12 Threads -> bis zu 6 Worker)
+const NWORK = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 2));
+let workerURL = null, pool = [], poolBusy = false;
+try {
+  workerURL = URL.createObjectURL(new Blob(["(" + portauEngine.toString() + ")(self);"], { type: "text/javascript" }));
+  makePool();
+} catch (e) { pool = []; }
+function makePool() {
+  pool.forEach(w => w.terminate());
+  pool = [];
+  for (let i = 0; i < NWORK; i++) pool.push(new Worker(workerURL));
+  poolBusy = false;
+}
+// Arbeitet eine Liste von Aufträgen mit allen Workern ab; onDone wird nach jedem Auftrag gerufen
+function runTasks(tasks, onDone) {
+  return new Promise((resolve, reject) => {
+    const results = new Array(tasks.length);
+    let next = 0, done = 0;
+    if (!tasks.length) return resolve(results);
+    const feed = w => {
+      if (next >= tasks.length) return;
+      const k = next++;
+      w.onmessage = e => { results[k] = e.data; done++; onDone && onDone(done, tasks.length);
+        if (done === tasks.length) resolve(results); else feed(w); };
+      w.onerror = err => reject(err);
+      w.postMessage(tasks[k]);
+    };
+    pool.forEach(feed);
+  });
+}
+
+// ---------- Darstellung ----------
+function renderBoard(best) {
+  const el = $("board"); el.innerHTML = "";
+  for (let s = 1; s <= 13; s++) {
+    const v = state.board[s];
+    const d = document.createElement("div");
+    d.className = "slot" + (v === CARD ? " card" : v === JM ? " joker-me" : v === JO ? " joker-opp" : "");
+    if (best && best.slot === s) d.classList.add("best");
+    const sc = v ? 0 : E.slotScore(state.board, s);
+    d.innerHTML = `<span class="lbl">${NAMES[s]}</span>` +
+      (v === CARD ? NAMES[s] : v === JM ? "★<small>yours</small>" : v === JO ? "★<small>opp.</small>" : "") +
+      (v ? "" : `<span class="hint p${sc}">${sc}</span>`);
+    d.title = v ? "" : `${LONG[s]}: ${sc} points`;
+    d.onclick = () => {
+      state.board[s] = (v + 1) % 4;
+      // Handkorrektur des Besitzers merken, damit die Live-Erkennung sie nicht überschreibt
+      if (state.board[s] === JM || state.board[s] === JO) jokerOwner[s] = state.board[s]; else delete jokerOwner[s];
+      update();
+    };
+    el.appendChild(d);
+  }
+}
+function renderHand(key) {
+  const el = $(key === "my" ? "myHand" : "oppHand"); el.innerHTML = "";
+  state[key].forEach((c, i) => {
+    const d = document.createElement("div");
+    d.className = "chip" + (c === J ? " j" : "");
+    d.textContent = NAMES[c]; d.title = "Remove " + LONG[c];
+    d.onclick = () => { state[key].splice(i, 1); update(); };
+    if (key === "my") {
+      // die ersten n Karten eines Rangs gelten als gesperrt, wenn n davon per Tausch kamen
+      const nth = state.my.slice(0, i + 1).filter(x => x === c).length;
+      if (nth <= count(state.locked, c)) {
+        d.classList.add("locked");
+        d.title = `${LONG[c]} – received by trading, can't be traded again. Right-click to unlock, click to remove.`;
+      } else d.title += " · right-click: mark as received by trading";
+      d.oncontextmenu = e => {
+        e.preventDefault();
+        if (d.classList.contains("locked")) state.locked = minus(state.locked, [c]); else state.locked.push(c);
+        update();
+      };
+    }
+    el.appendChild(d);
+  });
+  for (let i = state[key].length; i < HAND_MAX; i++) {
+    const d = document.createElement("div"); d.className = "chip unk";
+    d.textContent = key === "opp" ? "?" : ""; el.appendChild(d);
+  }
+}
+function renderPicker(key) {
+  const el = $(key === "my" ? "myPicker" : "oppPicker"); el.innerHTML = "";
+  for (let c = 1; c <= 14; c++) {
+    const b = document.createElement("button");
+    b.textContent = NAMES[c]; b.title = LONG[c];
+    b.disabled = state[key].length >= HAND_MAX;
+    b.onclick = () => { if (state[key].length < HAND_MAX) { state[key].push(c); update(); } };
+    el.appendChild(b);
+  }
+}
+
+function moveText(mv) {
+  if (mv.kind === "steal") return `Place ${LONG[mv.card]} on the joker (steal)`;
+  if (mv.kind === "joker") return `Joker on slot ${LONG[mv.slot]}`;
+  return `Play ${LONG[mv.card]}`;
+}
+function shortMove(mv) {
+  if (mv.kind === "steal") return `${LONG[mv.card]} on the joker (steal, 0)`;
+  if (mv.kind === "joker") return `Joker on ${LONG[mv.slot]} (${mv.pts})`;
+  return `${LONG[mv.card]} (${mv.pts})`;
+}
+const fmt = v => (v >= 0 ? "+" : "") + v.toFixed(1);
+const pct = w => Math.round(w * 100) + " %";
+
+function describe(mv) {
+  const tags = [];
+  if (mv.kind === "steal") tags.push(`<span class="tag ok">steals joker</span>`);
+  if (mv.kind === "joker") tags.push(`<span class="tag">uses joker</span>`);
+  if (mv.blocks) tags.push(`<span class="tag ok">blocks opponent's ${LONG[mv.slot]}${mv.blocks > 1 ? ` (×${mv.blocks})` : ""}</span>`);
+  const threats = mv.plan ? mv.plan.threats : null;
+  if (mv.opens.length) {
+    const txt = mv.opens.map(s => NAMES[s]).join(", ");
+    if (threats && threats.length) tags.push(`<span class="tag warn">Opponent can take a 7: ${threats.map(s => NAMES[s]).join(", ")}</span>`);
+    else tags.push(`<span class="tag">7 open: ${txt}${threats ? " (opponent can't take it)" : ""}</span>`);
+  } else tags.push(`<span class="tag ok">no 7 slots left open</span>`);
+  return tags.join("");
+}
+function planText(mv) {
+  const p = mv.plan; if (!p) return "";
+  const parts = [];
+  parts.push(p.opp ? `Opponent likely answers with ${shortMove(p.opp)}` : `Opponent can't play anything`);
+  if (p.mine) parts.push(`then you ${shortMove(p.mine)}`);
+  return parts.join(", ") + ".";
+}
+
+let calcAnyway = false;   // „Calculate anyway“ während der Gegner am Zug ist
+// Stellung der laufenden/letzten Berechnung: dieselbe Stellung wird nicht erneut gerechnet
+// (sonst springt die Empfehlung bei jedem neu erkannten Bild zurück auf „Calculating …“)
+let computedSig = null;
+function compute() {
+  const res = $("result");
+  const sort = a => a.slice().sort((x, y) => x - y).join(",");
+  const sig = [state.board.join(""), sort(state.my), sort(state.opp), sort(state.locked), $("myScore").value, $("oppScore").value,
+    $("swapsLeft").value, $("depth").value, $("thinkTime").value, state.turn === "opp" && !calcAnyway ? "wait" : "go"].join("|");
+  if (sig === computedSig) return;
+  computedSig = sig;
+  const token = ++searchToken;   // jede neue Berechnung macht ältere ungültig
+  lastReason = ""; lastBest = null;
+  if (!state.my.length) { res.innerHTML = `<span class="busy">Enter your hand.</span>`; renderBoard(null); return; }
+  if (!state.board.slice(1).some(v => !v)) { res.innerHTML = `<span class="busy">The board is full – game over.</span>`; renderBoard(null); return; }
+  // Gegner am Zug: nichts rechnen (spart Rechenleistung), erst wenn bei dir „PLAYING“ steht
+  if (state.turn === "opp" && !calcAnyway) {
+    if (poolBusy) makePool();   // laufende Suche abbrechen
+    res.innerHTML = `<span class="busy">Opponent's turn – the best move is calculated as soon as it says PLAYING for you.</span>
+      <button id="calcAnyway" style="margin-left:8px">Calculate anyway</button>`;
+    $("calcAnyway").onclick = () => { calcAnyway = true; compute(); };
+    renderBoard(null); return;
+  }
+  res.innerHTML = `<span class="busy">Calculating …</span>`;
+  const base = { board: state.board.slice(), my: state.my.slice(), opp: state.opp.slice(),
+    // Tauschen kostet 1 Punkt und ist mit 0 Punkten nicht erlaubt
+    swapsLeft: (+$("myScore").value || 0) >= 1 ? Math.max(0, +$("swapsLeft").value || 0) : 0,
+    locked: state.locked.slice(),
+    // Spielstand: gegen Spielende zählt der Sieg, nicht der Punkteabstand
+    myScore: +$("myScore").value || 0, oppScore: +$("oppScore").value || 0 };
+  const target = +$("depth").value;
+  if (!pool.length) {   // ohne Worker: direkt rechnen, höchstens 4 Züge
+    setTimeout(() => showResult({ ...E.analyse({ ...base, plies: Math.min(target, 4) }), depthDone: Math.min(target, 4), target }), 20);
+    return;
+  }
+  deepen(base, target, token);
+}
+
+// Schrittweise vertiefen: erst 4 Züge (sofort), dann 5, 6 … bis zum Ziel oder Zeitlimit
+let searchToken = 0;
+async function deepen(base, target, token) {
+  if (poolBusy) makePool();            // laufende Suche für eine alte Stellung abbrechen
+  poolBusy = true;
+  const t0 = Date.now(), budget = (+$("thinkTime").value || 30) * 1000;
+  const depths = [];
+  for (let p = Math.min(target, 4); p <= target; p++) depths.push(p);
+  let shown = null;
+  for (const plies of depths) {
+    const oppHands = E.oppHandsFor(base.board, base.my, base.opp, plies);
+    const moves = E.genMoves(base.board, base.my, 0, false);
+    const sc = { myScore: base.myScore, oppScore: base.oppScore };
+    const tasks = moves.map((_, i) => ({ type: "values", board: base.board, my: base.my, oppHands, plies, indices: [i], ...sc }));
+    if (base.swapsLeft > 0 && base.my.length) tasks.push({ type: "swaps", board: base.board, my: base.my, oppHands, plies, locked: base.locked, ...sc });
+    const progress = (d, n) => {
+      if (token !== searchToken || !shown) return;
+      $("deepNote").textContent = `Thinking ${plies} moves ahead … ${d}/${n} done`;
+    };
+    const run = runTasks(tasks, progress);
+    let out;
+    if (shown) {
+      // ab der zweiten Stufe gilt das Zeitlimit
+      const left = budget - (Date.now() - t0);
+      out = await Promise.race([run, new Promise(r => setTimeout(() => r(null), Math.max(0, left)))]);
+      if (token !== searchToken) return;
+      if (!out) {
+        makePool();
+        $("deepNote").textContent = `${plies} moves didn't finish within ${budget / 1000} s – showing the ${shown.depthDone}-move result.`;
+        return;
+      }
+    } else {
+      out = await run;
+      if (token !== searchToken) return;
+    }
+    E.setContext({ board: base.board, plies, ...sc });   // Endspiel-Modus wie in den Workern
+    const valued = moves.map((mv, i) => E.withWin({ ...mv, value: out[i].values[i] }, out[i].plain ? out[i].plain[i] : null));
+    const sorted = E.finalize(base.board, base.my, oppHands, valued);
+    const best = sorted.length ? sorted[0].value : 0;
+    const sw = tasks.length > moves.length ? out[moves.length].swaps : [];
+    const swaps = sw.map(s => E.withWin({ card: s.card, value: best + s.delta }, null)).sort((a, b) => b.value - a.value);
+    shown = { moves: sorted, swaps, sampled: oppHands.length > 1 ? oppHands.length : 0,
+      ms: Date.now() - t0, depthDone: plies, target, preliminary: plies < target };
+    showResult(shown);
+    if (plies < target) $("deepNote").textContent = `Thinking ${plies + 1} moves ahead …`;
+  }
+  poolBusy = false;
+}
+
+setInterval(() => { if ($("overlayOn").checked) sendOverlay(); }, 1500);   // Empfehlung ändert sich auch ohne neues Bild
+// Kurzer Grund für die Empfehlung (eine Zeile, fürs Overlay und unter der Empfehlung)
+let lastReason = "", lastBest = null;
+const TRADE_PILE = { x0: 1462, y0: 580, x1: 1592, y1: 703 };   // „Drag here to trade a card“ im Bezugsbild
+function reasonText(r) {
+  const { moves, swaps } = r, bm = moves[0], bs = swaps[0];
+  const plain = h => String(h).replace(/<[^>]+>/g, "");
+  if (!bm && !(bs && true)) return "no card can be played";
+  if (bs && (!bm || bs.value > bm.value + 0.5)) {
+    if (!bm) return `no card can be played – trading the ${LONG[bs.card]} keeps your turn alive`;
+    const next = swaps[1] ? `, better than trading the ${LONG[swaps[1].card]}` : "";
+    const wd = bs.win !== undefined && bm.win !== undefined ? Math.round((bs.win - bm.win) * 100) : 0;
+    const gap = wd >= 1 ? `${wd} % less win chance` : `${fmt(bs.value - bm.value).replace("+", "")} points worse`;
+    return `best play (${plain(moveText(bm))}, ${bm.pts} pts) is ${gap} than a fresh card${next}`;
+  }
+  const why = [];
+  if (bm.win !== undefined && bm.win >= 0.995 && bm.tied > 1) why.push(`you win with any of ${bm.tied} moves – this one scores most${bm.kind === "joker" ? "" : " and keeps your joker"}`);
+  else if (bm.win !== undefined && bm.tied > 1) why.push(`${bm.tied} moves are equally good – this one scores most`);
+  if (bm.kind === "steal") why.push("steals the opponent's joker");
+  if (bm.blocks) why.push(`blocks the opponent's ${LONG[bm.slot]}`);
+  if (bm.pts >= 7) why.push("exact middle = 7 points");
+  const threats = bm.plan ? bm.plan.threats : null;
+  if (!bm.opens.length) why.push("leaves no 7 open");
+  else if (threats && threats.length) why.push(`opponent can still take a 7 (${threats.map(x => NAMES[x]).join(", ")})`);
+  else why.push("opponent can't use the open 7");
+  if (bm.kind === "joker") why.push("uses your joker");
+  const second = moves[1];
+  if (second && !bm.tied) why.push(bm.win !== undefined && second.win !== undefined && Math.round((bm.win - second.win) * 100) >= 1
+    ? `${Math.round((bm.win - second.win) * 100)} % more win chance than ${plain(moveText(second))}`
+    : `${fmt((bm.balance ?? bm.value) - (second.balance ?? second.value)).replace("+", "")} points ahead of ${plain(moveText(second))}`);
+  return why.slice(0, 3).join(" · ");
+}
+let movesOpen = false;   // Zugliste bleibt offen, wenn der Nutzer sie aufgeklappt hat
+// Gleich gute Züge (gleiche Gewinnchance): mehr Punkte jetzt, dann echte Karte vor Joker
+// (der Joker bleibt flexibel), dann Bilanz. Sonst entscheidet die zufällige Suchreihenfolge.
+function tieOrder(moves) {
+  if (!moves.length || moves[0].win === undefined) return moves;
+  const top = moves[0].win;
+  const eq = moves.filter(m => m.win !== undefined && Math.abs(m.win - top) < 0.005);
+  if (eq.length < 2) return moves;
+  eq.sort((a, b) => (b.pts - a.pts) || ((a.kind === "joker") - (b.kind === "joker")) || ((b.balance ?? 0) - (a.balance ?? 0)));
+  eq.forEach(m => { m.tied = eq.length; });
+  return eq.concat(moves.filter(m => !eq.includes(m)));
+}
+function showResult(r) {
+  const res = $("result");
+  r.moves = tieOrder(r.moves);
+  const { moves, swaps } = r;
+  const bestMove = moves[0], bestSwap = swaps[0];
+  const swapBetter = bestSwap && (!bestMove || bestSwap.value > bestMove.value + 0.5);
+  let html = "";
+  // Zwischenstand der Vertiefung: deutlich als vorläufig kennzeichnen, die Empfehlung kann sich noch ändern
+  const label = r.preliminary ? `<span class="prelim">Preliminary (${r.depthDone} moves ahead, still thinking):</span>` : "Best move:";
+  if (r.preliminary) html += `<style>.result-best{opacity:.6}</style>`;
+  if (!bestMove && !swapBetter) {
+    html += `<div class="result-best"><b>Trade all & end turn</b> – no playable card. Costs nothing, but ends your turn.</div>`;
+    // Häufigster Grund für einen Irrtum hier: ein Joker ist dem falschen Spieler zugeordnet
+    const stealable = [...new Set(state.my)].filter(c => c !== J && state.board[c] === JM);
+    if (stealable.length) html += `<div class="plan">If the game won't let you: the joker on ${stealable.map(c => LONG[c]).join(" / ")} is probably the opponent's – click it on the board to mark it, then you can steal it.</div>`;
+  } else if (swapBetter) {
+    html += `<div class="result-best">${label} <b>trade ${LONG[bestSwap.card]}</b> (−1 point), then recalculate. ` +
+      (bestSwap.win !== undefined ? `Win chance ${pct(bestSwap.win)}.` : `Expected balance ${fmt(bestSwap.value)}.`) + `</div>`;
+  } else {
+    html += `<div class="result-best">${label} <b>${moveText(bestMove)}</b> → ${bestMove.pts} points, ` +
+      (bestMove.win !== undefined ? `win chance ${pct(bestMove.win)}` : `balance ${fmt(bestMove.value)}`) + `
+      <button class="primary" id="apply" style="margin-left:8px">Make move</button></div>`;
+    const pt = planText(bestMove);
+    if (bestMove.tieBlock) html += `<div class="plan">Picked over equally good moves because it takes the slot for the opponent's ${LONG[bestMove.slot]} – that card becomes dead in their hand.</div>`;
+    if (pt) html += `<div class="plan">Plan: ${pt}</div>`;
+  }
+  lastReason = reasonText(r);
+  // fürs Overlay: welche Karte wohin (Tausch: Karte + Tauschstapel)
+  lastBest = swapBetter ? { card: bestSwap.card, trade: true }
+    : bestMove ? { card: bestMove.kind === "joker" ? J : bestMove.card, slot: bestMove.slot || bestMove.card } : null;
+  if (lastReason) html += `<div class="plan">Why: ${lastReason}</div>`;
+  html += `<p class="note" id="deepNote" style="color:var(--accent)"></p>`;
+  html += `<details class="more" ${movesOpen ? "open" : ""}><summary>All moves (${moves.length})${swaps.length ? " & trade options" : ""}</summary>`;
+  if (moves.length) {
+    const winCol = moves[0].win !== undefined;
+    html += `<table><tr><th>Move</th><th>Points now</th>${winCol ? "<th>Win chance</th>" : ""}<th>Balance</th><th>Consequences</th></tr>`;
+    moves.forEach((mv, i) => {
+      html += `<tr class="${i === 0 && !swapBetter ? "top" : ""}"><td>${moveText(mv)}</td>
+        <td class="num">${mv.pts}</td>${winCol ? `<td class="num">${pct(mv.win)}</td>` : ""}<td class="num">${fmt(mv.balance ?? mv.value)}</td><td>${describe(mv)}<div class="note">${planText(mv)}</div></td></tr>`;
+    });
+    html += `</table>`;
+  }
+  if (swaps.length) {
+    html += `<p class="note" style="margin-top:12px"><b>Trade options</b> (expected balance incl. −1 point): ` +
+      swaps.map(s => `${LONG[s.card]} ${s.win !== undefined ? pct(s.win) + " win" : fmt(s.value)}`).join(" · ") + `</p>`;
+  }
+  if (state.locked.length && (+$("myScore").value || 0) >= 1) {
+    html += `<p class="note">Can't be traded again (received by trading): ${state.locked.map(c => LONG[c]).join(", ")}.</p>`;
+  }
+  if (!swaps.length && (+$("myScore").value || 0) < 1) {
+    html += `<p class="note" style="margin-top:12px">No trading: trades aren't allowed with 0 points.</p>`;
+  }
+  if (moves[0] && moves[0].win !== undefined) html += `<p class="note">The game can end within the lookahead, so moves are ranked by win chance at the current score (${$("myScore").value} : ${$("oppScore").value}) – check that the score is right.</p>`;
+  html += `<p class="note">Balance = expected points for you minus points for the opponent over ${r.depthDone || $("depth").value} moves` +
+    (r.sampled ? `, averaged over ${r.sampled} possible opponent hands (opponent hand incomplete).` : `.`) +
+    ` Calculated in ${r.ms < 1000 ? r.ms + " ms" : (r.ms / 1000).toFixed(1) + " s"}.</p></details>`;
+  res.innerHTML = html;
+  const more = res.querySelector("details.more");
+  if (more) more.ontoggle = () => { movesOpen = more.open; };
+  renderBoard(swapBetter ? null : bestMove);
+
+  const ap = $("apply");
+  if (ap) ap.onclick = () => {
+    const { b, h } = E.applyMove(state.board, state.my, bestMove, 0);
+    state.board = b; state.my = h;
+    $("myScore").value = (+$("myScore").value || 0) + bestMove.pts;
+    update();
+  };
+}
+
+function update() {
+  state.locked = minus(state.locked, minus(state.locked, state.my));   // nur Karten, die noch in der Hand sind
+  renderBoard(null);
+  renderHand("my"); renderHand("opp");
+  renderPicker("my"); renderPicker("opp");
+  compute();
+}
+
+// ---------- Bilderkennung ----------
+let lastRes = null, lastSource = null, lastSig = null, appliedSig = null, framesSinceApply = 0;
+let kiBusy = false, kiFailedAt = 0, lastKiMs = 0, kiError = "";
+let skipTrack = false, lastProvisional = false;
+// KI läuft über LM Studio auf diesem PC; server.py leitet /llm an localhost:1234 weiter.
+const KI_KEY = "portau-ki-v2";
+const KI_DEFAULT = { on: true, url: "/llm", model: "qwen3.5-4b" };
+function loadKi() {
+  let c = KI_DEFAULT;
+  try { c = { ...KI_DEFAULT, ...JSON.parse(localStorage.getItem(KI_KEY) || "{}") }; } catch (e) {}
+  $("kiOn").checked = c.on; $("kiUrl").value = c.url; $("kiModel").value = c.model;
+}
+function kiConfig() { return { on: $("kiOn").checked, url: $("kiUrl").value.trim(), model: $("kiModel").value.trim() }; }
+function saveKi() { try { localStorage.setItem(KI_KEY, JSON.stringify(kiConfig())); } catch (e) {} kiFailedAt = 0; }
+["kiOn", "kiUrl", "kiModel"].forEach(id => $(id).addEventListener("change", saveKi));
+loadKi();
+
+function setStatus(text, cls) { const s = $("status"); s.textContent = text; s.className = cls || ""; }
+function sigOf(res) {
+  return res.board.map(e => e.state[0]).join("") + "|" +
+    res.my.map(e => e.state === "card" ? e.label : "-").join(",") + "|" +
+    res.opp.map(e => e.state === "card" ? e.label : "-").join(",") + "|" + (res.turn || "");
+}
+
+// Joker-Besitzer je Feld (bleibt auch, wenn das Feld in einem Bild kurz nicht erkannt wird)
+let jokerOwner = {};
+// Joker-Anzahl beider Hände aus der letzten SICHEREN Erkennung (vorläufige Vermutungen
+// können Joker vortäuschen und dürfen deshalb nicht über den Besitzer entscheiden)
+let sureJ = null;
+// Sperre aus der Lücke rechts in der Hand. Wird bei JEDEM Bild geprüft (nicht nur bei übernommenen):
+// das Bild zeigt die eingetauschte Karte oft eine Sekunde vor dem Log-Eintrag – danach ändert sich das
+// Bild nicht mehr, und die Sperre käme sonst nie. Gibt true zurück, wenn sich die Sperre geändert hat.
+function gapLock(res) {
+  if (!res || !res.my) return false;
+  const gapCards = res.my.filter(e => e.gap && e.state === "card").map(e => e.label);
+  const before = res.my.filter(e => !e.gap && e.state === "card").length;
+  const tradedNow = tauActive() ? ((TAU.game.ev.me.slice(-1)[0] || {}).act === "trade") : true;
+  if (state.turn !== "me" || !gapCards.length || gapCards.length > 2 || before < 2 || !tradedNow) return false;
+  const key = a => a.slice().sort((x, y) => x - y).join();
+  if (key(gapCards) === key(state.locked)) return false;
+  state.locked = gapCards;
+  return true;
+}
+function applyRecognition(res) {
+  const my = res.my.filter(e => e.state === "card").map(e => e.label);
+  const opp = res.opp.filter(e => e.state === "card").map(e => e.label);
+  const myJ = count(my, J), oppJ = count(opp, J);
+  const sure = !res.provisional;
+  const board = Array(14).fill(EMPTY);
+  for (const e of res.board) {
+    const s = e.idx;
+    if (e.state === "card") { board[s] = CARD; delete jokerOwner[s]; }
+    else if (e.state === "joker") {
+      if (jokerOwner[s]) { board[s] = jokerOwner[s]; continue; }
+      // neuer Joker: gehört dem, dessen Hand einen Joker weniger hat
+      let owner = JO, decided = false;
+      if (sure && sureJ) {
+        if (oppJ < sureJ.opp) { owner = JO; decided = true; }
+        else if (myJ < sureJ.my) { owner = JM; decided = true; }
+      }
+      board[s] = owner;
+      if (decided || sure) jokerOwner[s] = owner;   // bei vorläufiger Erkennung später neu entscheiden
+    }
+  }
+  if (sure) sureJ = { my: myJ, opp: oppJ };
+  const fromLog = tauActive();
+  if (fromLog) {
+    // Brett aus dem Warframe-Log. Bei einem Spiel, dem du erst unterwegs beigetreten bist, fehlen dort
+    // die früheren Züge: Karten, die das Bild zeigt und das Log nicht kennt, werden übernommen.
+    // Nur aus sicher erkannten Bildern; so übernommene Felder bleiben korrigierbar, bis ein Log-Zug sie betrifft.
+    const g = TAU.game, lb = g.board;
+    g.fromImage = g.fromImage || {};
+    if (sure) for (let s = 1; s <= 13; s++) {
+      if (board[s] && (!lb[s] || g.fromImage[s])) { lb[s] = board[s]; g.fromImage[s] = true; g.joined = true; }
+      else if (!board[s] && g.fromImage[s]) { lb[s] = EMPTY; delete g.fromImage[s]; }
+    }
+    board.splice(0, 14, ...lb);
+  }
+  const prevBoard = fromLog ? (trackBoard || board) : state.board;
+  const occ = b => b.slice(1).filter(v => v).length;
+  // Neues Spiel: Brett war gut gefüllt und hat jetzt höchstens noch die Startkarte
+  // vorläufig (nur geraten) erkannte Handkarten – werden nachträglich berichtigt
+  const provMy = res.my.filter(e => e.state === "card" && e.unsure).map(e => e.label);
+  const provOpp = res.opp.filter(e => e.state === "card" && e.unsure).map(e => e.label);
+  const prev = { b: prevBoard, my: state.my, opp: state.opp, provMy: state.provMy || [], provOpp: state.provOpp || [] };
+  if (fromLog) { if (prev.my.length || prev.opp.length) handleChangesLog(prev, { b: board, my, opp, provMy, provOpp }, userCorrected); }
+  else if (occ(prevBoard) >= 4 && occ(board) <= 2) newGame();
+  else if (prev.my.length || prev.opp.length) handleChanges(prev, { b: board, my, opp, provMy, provOpp }, userCorrected);
+  trackBoard = board.slice();
+  lastHandEntries = { my: res.my.filter(e => e.state === "card"), opp: res.opp.filter(e => e.state === "card") };
+  skipTrack = false; userCorrected = false;
+  state.board = board; state.my = my; state.opp = opp; state.provMy = provMy; state.provOpp = provOpp;
+  // beigetreten und noch kein Zug im Log: wer dran ist, sagt nur das Bild
+  const logTurn = fromLog && !(TAU.game.joined && !TAU.game.plays) ? TAU.game.turn : null;
+  setTurn(logTurn || res.turn || null);
+  // Eingetauschte Karten legt das Spiel mit einer Lücke rechts ab, bis der Zug endet. Diese Karten
+  // sind gesperrt – unabhängig davon, ob der Nachzug im Log/Bildvergleich erkannt wurde
+  // (z. B. wenn das Bild die neue Karte vor dem Log-Eintrag zeigt oder dieselbe Zahl kam).
+  // Nicht beim Anheben/Ziehen einer Karte: dann steht die gezogene Karte links allein und der Rest
+  // „hinter der Lücke“. Eingetauscht wird einzeln, also rechts höchstens so viele Karten wie Tausche.
+  gapLock(res);
+  confirmDraws(my, opp, provMy, provOpp);
+  // Spielende: alle 13 Felder belegt (mit Log: das Log meldet das Ende selbst)
+  if (!fromLog && occ(board) === 13 && occ(prevBoard) < 13) offerGameEnd();
+  update();
+}
+
+function newGame() {
+  state.locked = []; trackBoard = null;
+  gameStart = new Date().toISOString();
+  jokerOwner = {}; sureJ = null;
+  $("myScore").value = 0; $("oppScore").value = 0; $("swapsLeft").value = 4;
+  hideGameEnd();
+}
+
+const addTo = (id, d) => { $(id).value = Math.max(0, (+$(id).value || 0) + d); };
+const count = (h, c) => h.filter(x => x === c).length;
+// ---------- Nachzieh-Protokoll ----------
+let draws = [], userCorrected = false, gameStart = new Date().toISOString();
+const DRAWS_LS = "portau-draws";
+const minus = (a, b) => { const r = a.slice(); for (const c of b) { const i = r.indexOf(c); if (i >= 0) r.splice(i, 1); } return r; };
+
+// ---------- Warframe-Log (EE.log) ----------
+// Warframe schreibt jeden Zug des Kartenspiels („TauPoker“) in seine Logdatei. Der Server liefert
+// die neuen Zeilen; daraus ergeben sich Brett, Joker-Besitzer, Punkte, Tausche, wer am Zug ist,
+// Spielbeginn und -ende exakt. Die Bilderkennung liest dann nur noch die Hände.
+// Karten-ID 1–52: Rang (id−1) % 13 + 1, 53–56: Joker. „Out“ = du, „In“ = Gegner.
+const TAU_STEAL_POINTS = false;   // Karte auf einen Joker legen: 0 Punkte
+const TAU_SERVER_VERSION = 6;   // muss zu EELOG_VERSION in server.py passen
+const TAU = { offset: 0, ok: false, game: null, hov: {}, changed: false, started: false, polled: false };
+let trackBoard = null;
+const other = w => w === "me" ? "opp" : "me";
+// Zugwechsel. Eingetauschte Karten sind nur im selben Zug gesperrt: endet dein Zug, wird die Sperre aufgehoben.
+function setTurn(turn) {
+  if (turn === state.turn) return;
+  calcAnyway = false;
+  if (state.turn === "me" && turn) state.locked = [];
+  state.turn = turn;
+}
+function tauActive() { return TAU.ok && TAU.game && !TAU.game.over; }
+function tauLine(line) {
+  if (line.includes("MatchResultTauPoker.swf") || /: (END_GAME|FORCE_END_GAME)$/.test(line)) {
+    if (TAU.game && !TAU.game.over) { TAU.game.over = true; TAU.game.turn = null; TAU.changed = true; }
+    return;
+  }
+  const g0 = TAU.game;
+  if (line.includes("your turn is first")) {
+    if (g0 && !g0.over && !g0.plays) { g0.first = g0.turn = "me"; TAU.changed = true; }
+    return;
+  }
+  // Spielbeginn: über die Spielersuche („SETTINGS“) oder direkt am Tisch weiter („spawned 13 slot hints“,
+  // dann ohne Angabe, wer anfängt – bis zum ersten Zug gilt die Zuganzeige aus dem Bild)
+  const spawned = /TauPoker: spawned \d+ slot hints/.test(line);
+  const m = spawned ? null : line.match(/Message: (In|Out): (\w+)(?: card: (\d+) slot: (\d+))?/);
+  if (!m && !spawned) return;
+  const who = m && (m[1] === "Out" ? "me" : "opp"), what = m && m[2];
+  if (spawned || what === "SETTINGS") {
+    if (g0 && !g0.over && !g0.plays && spawned) return;   // Tisch für das schon begonnene Spiel aufgebaut
+    TAU.game = { board: Array(14).fill(EMPTY), score: { me: 0, opp: 0 }, trades: { me: 0, opp: 0 },
+      turn: spawned ? null : "opp", first: spawned ? null : "opp", over: false, plays: 0, ev: { me: [], opp: [] }, last: null };
+    TAU.hov = {}; TAU.started = true; TAU.changed = true;
+    return;
+  }
+  const g = TAU.game;
+  if (!g || g.over) return;
+  if (what === "OPPONENT_CARD_HOVER") { TAU.hov[who] = [+m[3], +m[4]]; return; }
+  if (what === "PLAY_CARD") {
+    const h = TAU.hov[who]; if (!h) return;
+    const [id, s] = h, rank = id > 52 ? J : (id - 1) % 13 + 1;
+    const onJoker = g.board[s] === JM || g.board[s] === JO;
+    const pts = onJoker && !TAU_STEAL_POINTS ? 0 : E.slotScore(g.board, s);
+    g.board[s] = rank === J ? (who === "me" ? JM : JO) : CARD;
+    if (g.fromImage) delete g.fromImage[s];
+    g.score[who] += pts; g.plays++; g.turn = other(who); TAU.hov[who] = null;
+    g.ev[who].push({ act: onJoker ? "steal" : "place", played: rank, slot: s });
+    g.last = { who, rank, slot: s, pts, steal: onJoker };
+  } else if (what === "EXCHANGE_CARD") {
+    g.score[who] -= 1; g.trades[who]++; g.ev[who].push({ act: "trade" });
+  } else if (what === "DISCARD_CARD") {
+    g.turn = other(who); g.ev[who].push({ act: "trade all" });
+  } else return;
+  TAU.changed = true;
+}
+async function tauPoll() {
+  if (!statsViaServer) return;
+  // Long Polling: der Server antwortet, sobald neue Zeilen im Log stehen. Kein Zeitgeber zwischen den
+  // Abfragen – Browser drosseln Zeitgeber in Hintergrund-Fenstern stark (Züge kämen sonst verspätet an).
+  for (;;) {
+    let ok = true;
+    try {
+      const wait = TAU.polled ? 20 : 0;
+      const r = await (await fetch(`/eelog?since=${TAU.offset}&wait=${wait}`, { cache: "no-store" })).json();
+      TAU.ok = !!r.exists; TAU.outdated = !(r.version >= TAU_SERVER_VERSION);
+      if (r.reset) { TAU.game = null; TAU.changed = true; }
+      TAU.offset = r.offset;
+      TAU.started = false;
+      for (const l of r.lines) tauLine(l);
+    } catch (e) { TAU.ok = false; ok = false; }
+    const first = !TAU.polled; TAU.polled = true;
+    if (TAU.changed || first) { TAU.changed = false; tauApply(first); if (!first) frameBurst(); }
+    renderLogInfo();
+    // alter Server ohne Long Polling oder Fehler: kurz warten statt Dauerschleife
+    if (!ok || TAU.outdated) await new Promise(res => setTimeout(res, 1500));
+  }
+}
+// Log-Stand übernehmen: Brett, Punkte, Tausche, Zug
+function tauApply(first) {
+  const g = TAU.game;
+  // Tausch kam im Log an, das Bild zeigte die neue Karte schon: Sperre sofort setzen
+  if (lastRes && g && !g.over) gapLock(lastRes);
+  if (TAU.started && g && !g.over) {   // neues Spiel im Log
+    TAU.started = false;
+    newGame(); recordedThisGame = false;
+    state.board = Array(14).fill(EMPTY); state.my = []; state.opp = [];
+    logEvSeen = { me: 0, opp: 0 };
+    // Das Bild zeigt die neuen Hände oft schon vor dem Log-Eintrag – danach ändert es sich nicht mehr.
+    // Darum das letzte Bild sofort neu einlesen, sonst bliebe die Hand leer.
+    if (lastSource) setTimeout(() => reread(false), 0);
+  }
+  if (!tauActive()) {
+    if (g && g.over && state.turn !== null && !first) { state.turn = null; update(); }
+    return;
+  }
+  if (first) logEvSeen = { me: g.ev.me.length, opp: g.ev.opp.length };
+  $("myScore").value = g.score.me; $("oppScore").value = g.score.opp;
+  $("swapsLeft").value = Math.max(0, 4 - g.trades.me);
+  state.board = g.board.slice(); if (g.turn && !(g.joined && !g.plays)) setTurn(g.turn);
+  update();
+}
+function renderLogInfo() {
+  const el = $("logInfo"), g = TAU.game;
+  if (!statsViaServer) { el.textContent = ""; return; }
+  if (!TAU.ok) { el.className = "loginfo"; el.textContent = "Warframe log: not found"; return; }
+  if (TAU.outdated) { el.className = "loginfo err"; el.textContent = "Warframe log: server outdated – please restart Portau-Berater.cmd"; return; }
+  el.className = "loginfo on";
+  el.textContent = tauActive() ? `Warframe log: game running` + (g.turn ? ` · ${g.turn === "me" ? "your turn" : "opponent's turn"}` : "") +
+    (g.joined ? " · joined mid-game, check the score" : "")
+    : "Warframe log: connected, waiting for a game";
+}
+
+// Mit Log: Anlass jedes Nachzugs steht fest (Legen, Stehlen, Tausch, alles tauschen). Neue Karten in
+// der Hand ohne passenden Log-Eintrag sind Lesefehler und werden als Berichtigung behandelt.
+let logEvSeen = { me: 0, opp: 0 };
+let lastHandEntries = null;
+// Selbstkorrektur: das Log nennt die gelegte Karte. War sie laut Erkennung gar nicht in der Hand,
+// wurde genau die Karte falsch gelesen, die jetzt fehlt – ihr Aussehen wird mit dem richtigen Wert gelernt.
+function learnFromLog(key, h0, removed, pend) {
+  if (!lastHandEntries) return;
+  // nur wenn seit dem letzten Bild genau EIN Zug passiert ist (Legen/Stehlen): nach einem Tausch kann die
+  // gelegte Karte die eben eingetauschte sein, die das Bild noch nie gesehen hat – dann wäre die
+  // verschwundene Karte die abgegebene, und es würde Falsches gelernt
+  if (pend.length !== 1) return;
+  for (const e of pend) {
+    if (!e.played || e.corrected || h0.includes(e.played)) continue;
+    if (removed.length !== 1) continue;
+    const cand = lastHandEntries[key].filter(x => removed.includes(x.label) && x.feat);
+    // genau EINE Karte mit dem verschwundenen Wert – bei zwei gleichen (z. B. zwei 7er) ist unklar,
+    // welche es war, und es würde die falsche gelernt
+    if (cand.length !== 1) continue;
+    const x = cand[0];
+    e.corrected = true;
+    V.learn(x.feat, e.played, "log", x.pos);
+    // war das Eckzeichen sicher, stimmte die Lesung vermutlich – dann nicht umlernen
+    if (x.cf && !(x.corner && x.corner.sure)) V.learnCorner(x.cf, e.played, "log", x.pos);
+    handMemory = { my: [], opp: [] };
+    updateLearnedInfo();
+    console.log(`Log correction: ${key} card read as ${NAMES[x.label]} was ${NAMES[e.played]}`);
+  }
+}
+function handleChangesLog(prev, cur, userFix) {
+  const g = TAU.game, P = [
+    { who: 0, w: "me", h0: prev.my, h1: cur.my, p1: cur.provMy },
+    { who: 1, w: "opp", h0: prev.opp, h1: cur.opp, p1: cur.provOpp },
+  ];
+  const events = [];
+  for (const x of P) {
+    let added = minus(x.h1, x.h0), removed = minus(x.h0, x.h1);
+    const pend = g.ev[x.w].slice(logEvSeen[x.w]);
+    if (userFix || !pend.length) {   // kein Zug laut Log: nur anders gelesen
+      if (removed.length && added.length) relabel(x.who, removed, added);
+      continue;
+    }
+    learnFromLog(x.who ? "opp" : "my", x.h0, removed, pend);
+    if (!added.length) continue;   // Nachzug noch nicht im Bild – Ereignisse bleiben offen
+    logEvSeen[x.w] = g.ev[x.w].length;
+    const steal = pend.find(e => e.act === "steal");
+    if (steal) added = minus(added, [J]);   // gestohlener Joker ist kein Nachzug
+    const tr = pend.filter(e => e.act === "trade").length, all = pend.some(e => e.act === "trade all");
+    const act = all ? "trade all" : tr ? "trade" : steal ? "steal" : "place";
+    const played = (pend.filter(e => e.played).pop() || {}).played;
+    const traded = act === "trade" || act === "trade all" ? removed.filter(c => c !== played) : null;
+    // Sperre nur, solange dein Zug noch läuft (danach darf die Karte wieder getauscht werden)
+    if (x.who === 0 && act === "trade" && pend[pend.length - 1].act === "trade" && g.turn === "me") state.locked.push(...added.slice(0, tr));
+    if (!added.length || added.length > 4) continue;
+    added.forEach((c, i) => events.push({ who: x.who, c, act, played, sure: !x.p1.includes(c),
+      traded: traded && traded.length && i === 0 ? traded : undefined, cost: act === "trade" && i === 0 ? tr : 0 }));
+  }
+  if (!events.length) return;
+  const pool = E.poolCounts(cur.b, minus(cur.my, events.filter(e => e.who === 0).map(e => e.c)),
+    minus(cur.opp, events.filter(e => e.who === 1).map(e => e.c)));
+  const t = new Date().toISOString(), bs = cur.b.slice(1).join("");
+  events.forEach((e, i) => draws.push({ id: t + "#" + i, t, g: gameStart, who: e.who ? "opp" : "me", card: e.c,
+    act: e.act, played: e.played, sure: e.sure, traded: e.traded, cost: e.cost || undefined, board: bs, pool: pool.slice(1, 15), log: true }));
+  saveDraws(); renderDraws();
+}
+
+// Vergleicht das vorige mit dem jetzigen übernommenen Bild: Punkte, Tausche und Nachziehkarten.
+// Geratene Karten (provMy/provOpp) werden sofort verwendet; ändert sich später nur ihre Lesung
+// (KI hat sie gelesen), wird der Eintrag berichtigt statt als neuer Zug gezählt.
+function handleChanges(prev, cur, userFix) {
+  const placed = [], stolen = [];
+  for (let s = 1; s <= 13; s++) {
+    if (!prev.b[s] && cur.b[s]) placed.push(s);
+    else if ((prev.b[s] === JM || prev.b[s] === JO) && cur.b[s] === CARD) stolen.push(s);
+  }
+  if (placed.length + stolen.length > 3) return;   // zu viel auf einmal verpasst: unzuverlässig
+  const P = [
+    { who: 0, h0: prev.my, h1: cur.my, p0: prev.provMy, p1: cur.provMy, score: "myScore" },
+    { who: 1, h0: prev.opp, h1: cur.opp, p0: prev.provOpp, p1: cur.provOpp, score: "oppScore" },
+  ];
+  for (const x of P) { x.added = minus(x.h1, x.h0); x.removed = minus(x.h0, x.h1); x.act = null; x.played = null; }
+  if (userFix) { for (const x of P) relabel(x.who, x.removed, x.added); return; }
+  // gestohlene Joker: Karte s auf den gegnerischen Joker, Joker kommt in die Hand (kein Nachziehen)
+  for (const s of stolen) for (const x of P) {
+    if (x.removed.includes(s) && x.added.includes(J)) {
+      x.removed = minus(x.removed, [s]); x.added = minus(x.added, [J]); x.act = "steal"; x.played = s; break;
+    }
+  }
+  // gelegte Karten: Punkte dem Spieler, dem die Karte fehlt
+  for (const s of placed) {
+    const card = cur.b[s] === CARD ? s : J, pts = E.slotScore(prev.b, s);
+    let x = P.find(y => y.removed.includes(card)), used = card;
+    if (!x) {   // Karte war falsch geraten: dem Spieler zuordnen, dem eine (geratene) Karte fehlt
+      const cand = P.filter(y => y.removed.length);
+      if (cand.length !== 1) continue;
+      x = cand[0]; used = x.removed.find(c => x.p0.includes(c)) ?? x.removed[0];
+      // die falsch geratene Karte kam aus einem „Tausch“, der in Wahrheit nur eine Fehlerkennung war
+      const ghost = recentUnsure(x.who).find(d => d.card === used && d.traded && d.traded.includes(card));
+      if (ghost) revertDraw(ghost);
+    }
+    x.removed = minus(x.removed, [used]); x.act = "place"; x.played = card;
+    addTo(x.score, pts);
+  }
+  const events = [];
+  for (const x of P) {
+    // geratene Karte nur anders gelesen (KI-Antwort) = Berichtigung, kein Zug
+    const fixFrom = [], fixTo = [];
+    for (const r of x.removed.slice()) {
+      if (!x.p0.includes(r) || !x.added.length) continue;
+      const a = x.added[0];
+      fixFrom.push(r); fixTo.push(a); x.removed = minus(x.removed, [r]); x.added = minus(x.added, [a]);
+    }
+    if (fixFrom.length) relabel(x.who, fixFrom, fixTo);
+    let traded = null, cost = 0;
+    if (!x.act && x.removed.length && x.added.length) {
+      x.act = x.removed.length >= 4 ? "trade all" : "trade";
+      traded = x.removed.slice();
+      if (x.act === "trade") {   // Tausch kostet 1 Punkt je Karte
+        cost = x.removed.length;
+        addTo(x.score, -cost);
+        if (x.who === 0) addTo("swapsLeft", -cost);
+      }
+    }
+    if (!x.added.length || x.added.length > 4) continue;
+    if (x.who === 0 && x.act === "trade") state.locked.push(...x.added);
+    x.added.forEach((c, i) => events.push({ who: x.who, c, act: x.act || "refill", played: x.played, sure: !x.p1.includes(c),
+      traded: traded && i === 0 ? traded : undefined, cost: i === 0 ? cost : 0 }));
+  }
+  if (!events.length) return;
+  // mögliche Deck-Karten zum Zeitpunkt des Ziehens (gezogene Karten noch nicht in der Hand)
+  const pool = E.poolCounts(cur.b, minus(cur.my, events.filter(e => e.who === 0).map(e => e.c)),
+    minus(cur.opp, events.filter(e => e.who === 1).map(e => e.c)));
+  const t = new Date().toISOString(), bs = cur.b.slice(1).join("");
+  events.forEach((e, i) => draws.push({ id: t + "#" + i, t, g: gameStart, who: e.who ? "opp" : "me", card: e.c,
+    act: e.act, played: e.played, sure: e.sure, traded: e.traded, cost: e.cost || undefined, board: bs, pool: pool.slice(1, 15) }));
+  saveDraws(); renderDraws();
+}
+// Berichtigt kürzlich protokollierte, noch unbestätigte Nachzüge (Karte r war in Wirklichkeit a)
+function relabel(who, from, to) {
+  const w = who ? "opp" : "me", now = Date.now();
+  let changed = false;
+  from.forEach((r, i) => {
+    if (to[i] === undefined) return;
+    for (let k = draws.length - 1; k >= 0; k--) {
+      const d = draws[k];
+      if (now - Date.parse(d.t) > 120000) break;
+      if (d.who === w && !d.sure && d.card === r) {
+        // „neue“ Karte ist in Wahrheit die abgegebene: Schein-Tausch durch Flackern der Erkennung
+        if (d.traded && d.traded.includes(to[i])) revertDraw(d);
+        else {
+          if (w === "me" && d.act === "trade") state.locked = minus(state.locked, [r]).concat([to[i]]);
+          d.card = to[i]; changed = true;
+        }
+        break;
+      }
+    }
+  });
+  if (changed) { saveDraws(); renderDraws(); }
+}
+function recentUnsure(who) {
+  const w = who ? "opp" : "me", now = Date.now();
+  return draws.filter(d => d.who === w && d.sure === false && now - Date.parse(d.t) <= 120000);
+}
+// Schein-Tausch (Erkennung hat geflackert) zurücknehmen, inklusive Punktabzug
+function revertDraw(d) {
+  const i = draws.indexOf(d); if (i < 0) return;
+  draws.splice(i, 1);
+  if (d.who === "me" && d.act === "trade") state.locked = minus(state.locked, [d.card]);
+  if (d.cost && !d.log) { addTo(d.who === "me" ? "myScore" : "oppScore", d.cost); if (d.who === "me") addTo("swapsLeft", d.cost); }
+  saveDraws(); renderDraws();
+}
+// Nachzug gilt als bestätigt, sobald die Karte sicher (nicht geraten) in der Hand erkannt wird
+function confirmDraws(my, opp, provMy, provOpp) {
+  const now = Date.now();
+  let changed = false;
+  for (let k = draws.length - 1; k >= 0; k--) {
+    const d = draws[k];
+    if (now - Date.parse(d.t) > 120000) break;
+    if (d.sure) continue;
+    const hand = d.who === "me" ? my : opp, prov = d.who === "me" ? provMy : provOpp;
+    const sureHand = minus(hand, prov);
+    if (d.traded && d.traded.every(c => sureHand.includes(c)) && !hand.includes(d.card)) { revertDraw(d); continue; }
+    if (hand.includes(d.card) && !prov.includes(d.card)) { d.sure = true; changed = true; }
+  }
+  if (changed) saveDraws();
+}
+
+async function loadDraws() {
+  let srv = [], loc = [];
+  try { if (statsViaServer) { const r = await fetch("/draws"); if (r.ok) srv = await r.json(); } } catch (e) {}
+  try { loc = JSON.parse(localStorage.getItem(DRAWS_LS) || "[]"); } catch (e) {}
+  const seen = new Set();
+  draws = srv.concat(loc).filter(d => { const k = d.id || d.t + d.who + d.card; if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => a.t < b.t ? -1 : 1);
+  renderDraws();
+  if (draws.length > srv.length) saveDraws();
+}
+// Speichern gebündelt: viele Änderungen kurz hintereinander = ein Schreibvorgang
+let drawSaveTimer = null, drawSaveWaiters = [];
+function saveDraws() {
+  try { localStorage.setItem(DRAWS_LS, JSON.stringify(draws)); } catch (e) {}   // Sicherung im Browser
+  if (!statsViaServer) return Promise.resolve();
+  clearTimeout(drawSaveTimer);
+  return new Promise(res => {
+    drawSaveWaiters.push(res);
+    drawSaveTimer = setTimeout(async () => { const w = drawSaveWaiters; drawSaveWaiters = []; await postDraws(); w.forEach(f => f()); }, 400);
+  });
+}
+async function postDraws() {
+  try {
+    const r = await fetch("/draws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draws) });
+    if (!r.ok) throw new Error(r.status);
+    $("drawSummary").textContent = $("drawSummary").textContent.replace(/ · not saved.*$/, "");
+  } catch (e) { if (!/not saved/.test($("drawSummary").textContent)) $("drawSummary").textContent += " · not saved to file – restart Portau-Berater.cmd"; }
+}
+
+// Beobachtet gegen erwartet (fair gemischtes Deck): je Rang, spielbar, sofort 7 Punkte
+function drawStats(list) {
+  const mk = () => ({ n: 0, obs: Array(15).fill(0), exp: Array(15).fill(0), vr: Array(15).fill(0),
+    play: { o: 0, e: 0, v: 0 }, seven: { o: 0, e: 0, v: 0 } });
+  const by = { me: mk(), opp: mk() };
+  for (const d of list) {
+    const T = d.pool.reduce((a, b) => a + b, 0); if (!T) continue;
+    const board = [0].concat(d.board.split("").map(Number)), who = d.who === "me" ? 0 : 1, S = by[d.who];
+    S.n++; S.obs[d.card]++;
+    let qp = 0, q7 = 0;
+    for (let c = 1; c <= 14; c++) {
+      const p = d.pool[c - 1] / T; if (!p) continue;
+      S.exp[c] += p; S.vr[c] += p * (1 - p);
+      const mv = E.genMoves(board, [c], who, false);
+      if (mv.length) qp += p;
+      if (mv.some(m => m.pts === 7)) q7 += p;
+    }
+    const mv = E.genMoves(board, [d.card], who, false);
+    S.play.o += mv.length ? 1 : 0; S.play.e += qp; S.play.v += qp * (1 - qp);
+    S.seven.o += mv.some(m => m.pts === 7) ? 1 : 0; S.seven.e += q7; S.seven.v += q7 * (1 - q7);
+  }
+  return by;
+}
+const zOf = (o, e, v) => v > 0 ? (o - e) / Math.sqrt(v) : 0;
+function zCell(o, e, v, n) {
+  const z = zOf(o, e, v), cls = n >= 30 && Math.abs(z) >= 3 ? "warn" : n >= 30 && Math.abs(z) >= 2 ? "" : "ok";
+  return `<td class="num">${o} / ${e.toFixed(1)}</td><td class="num"><span class="tag ${cls}">${z >= 0 ? "+" : ""}${z.toFixed(1)}</span></td>`;
+}
+function renderDraws() {
+  const me = draws.filter(d => d.who === "me").length;
+  const open = draws.filter(d => d.sure === false).length;
+  $("drawSummary").textContent = `· ${draws.length} draws (you ${me}, opponent ${draws.length - me})` +
+    (open ? ` · ${open} not confirmed by the AI yet` : "");
+  if (!$("drawPanel").open) return;
+  if (!draws.length) { $("drawStats").innerHTML = `<p class="note">No draws logged yet – share the game window while playing.</p>`; return; }
+  const st = drawStats(draws);
+  const pct = x => x.n ? (100 * x.o / x.n).toFixed(0) + " %" : "–";
+  const row = (name, k) => `<tr><td>${name}</td>` + ["me", "opp"].map(w => {
+    const x = { ...st[w][k], n: st[w].n };
+    return `<td class="num">${pct(x)} vs ${x.n ? (100 * x.e / x.n).toFixed(0) : "–"} %</td>` +
+      `<td class="num"><span class="tag ${x.n >= 30 && Math.abs(zOf(x.o, x.e, x.v)) >= 2 ? "warn" : "ok"}">${zOf(x.o, x.e, x.v).toFixed(1)}</span></td>`;
+  }).join("") + `</tr>`;
+  let html = `<table><tr><th></th><th>You: drawn vs expected</th><th>z</th><th>Opponent: drawn vs expected</th><th>z</th></tr>` +
+    row("Card playable right away", "play") + row("Card worth 7 right away", "seven") + `</table>`;
+  html += `<table style="margin-top:12px"><tr><th>Rank</th><th>You: drawn / expected</th><th>z</th><th>Opponent: drawn / expected</th><th>z</th></tr>`;
+  for (let c = 1; c <= 14; c++) html += `<tr><td>${LONG[c]}</td>` +
+    zCell(st.me.obs[c], st.me.exp[c], st.me.vr[c], st.me.n) + zCell(st.opp.obs[c], st.opp.exp[c], st.opp.vr[c], st.opp.n) + `</tr>`;
+  html += `</table>`;
+  const acts = {};
+  for (const d of draws) acts[d.act] = (acts[d.act] || 0) + 1;
+  html += `<p class="note">Draws by occasion: ${Object.entries(acts).map(([a, n]) => `${a} ${n}`).join(" · ")}.</p>`;
+  $("drawStats").innerHTML = html;
+}
+
+// ---------- Winrate-Tracker ----------
+const STAKES = { haus: 10000, spieler: 15000 };
+const RESULT_TXT = { win: "Win", loss: "Loss", draw: "Draw" };
+let games = [];
+const statsViaServer = location.protocol.startsWith("http");
+
+// Sicherungskopie im Browser: wenn der Server nicht speichern kann, geht nichts verloren
+const BACKUP_KEY = "portau-games-backup";
+let retryTimer = null;
+function backupList() { try { return JSON.parse(localStorage.getItem(BACKUP_KEY) || "[]"); } catch (e) { return []; } }
+function mergeGames(a, b) {
+  const seen = new Set(), out = [];
+  for (const g of a.concat(b)) { const k = g.t + g.result; if (!seen.has(k)) { seen.add(k); out.push(g); } }
+  return out.sort((x, y) => x.t < y.t ? -1 : 1);
+}
+async function loadGames() {
+  let fromServer = [];
+  try {
+    if (statsViaServer) fromServer = await (await fetch("/stats")).json();
+    else fromServer = JSON.parse(localStorage.getItem("portau-games") || "[]");
+  } catch (e) { $("statsNote").textContent = "· couldn't load – restart Portau-Berater.cmd"; }
+  const backup = backupList();
+  games = mergeGames(fromServer, backup);
+  renderStats();
+  if (backup.length && games.length > fromServer.length) saveGames();   // offene Einträge nachtragen
+}
+async function saveGames() {
+  try { localStorage.setItem(BACKUP_KEY, JSON.stringify(games)); } catch (e) {}
+  try {
+    if (statsViaServer) {
+      const r = await fetch("/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(games) });
+      if (!r.ok) throw new Error(r.status);
+    } else localStorage.setItem("portau-games", JSON.stringify(games));
+    localStorage.removeItem(BACKUP_KEY);
+    $("statsNote").textContent = "";
+  } catch (e) {
+    $("statsNote").textContent = "· not saved – restart Portau-Berater.cmd (kept in browser meanwhile)";
+    clearTimeout(retryTimer); retryTimer = setTimeout(saveGames, 15000);
+  }
+}
+// Ergebnis-Banner am Spielende automatisch eintragen (einmal pro Banner)
+let bannerHandled = false, recordedThisGame = false;
+async function handleBanner(res, bn) {
+  if (bannerHandled) return;
+  bannerHandled = true;
+  // schon von Hand eingetragen (z. B. über den Spielende-Hinweis)? Dann nicht doppelt zählen
+  if (recordedThisGame) { setStatus("Result screen – this game was already recorded.", "ok"); return; }
+  let r = null;
+  if ($("kiOn").checked) {
+    setStatus("Result screen detected – reading it …");
+    try { r = await V.askBanner(res, kiConfig()); } catch (e) { r = null; }
+  }
+  // Fallback ohne KI: Farbe des Hintergrunds, mitgezählte Punkte
+  if (!r && bn.tint) r = { result: bn.tint, amount: 0, my: +$("myScore").value || 0, their: +$("oppScore").value || 0 };
+  if (!r) { bannerHandled = false; setStatus("Result screen detected, but the result couldn't be read – please record it manually.", "err"); return; }
+  if (r.amount === 10000) $("oppType").value = "haus";
+  else if (r.amount === 15000) $("oppType").value = "spieler";
+  try { localStorage.setItem("portau-opptype", $("oppType").value); } catch (e) {}
+  $("myScore").value = r.my; $("oppScore").value = r.their;
+  recordGame(r.result);
+  setStatus(`Recorded automatically: ${RESULT_TXT[r.result]} vs. ${$("oppType").value === "haus" ? "House" : "player"} (${r.my} : ${r.their}).`, "ok");
+}
+
+function recordGame(result) {
+  recordedThisGame = true;
+  const opp = $("oppType").value;
+  const chips = result === "win" ? STAKES[opp] : result === "loss" ? -STAKES[opp] : 0;
+  games.push({ t: new Date().toISOString(), result, opp, my: +$("myScore").value || 0, their: +$("oppScore").value || 0, chips });
+  saveGames(); renderStats(); hideGameEnd();
+}
+
+function offerGameEnd() {
+  const my = +$("myScore").value || 0, their = +$("oppScore").value || 0;
+  const guess = my > their ? "win" : my < their ? "loss" : "draw";
+  $("gameEndText").textContent = `Game over – tracked score: you ${my} : ${their} opponent. Record result:`;
+  for (const r of ["win", "loss", "draw"]) $("end-" + r).className = r === guess ? "primary" : "";
+  $("gameEnd").style.display = "block";
+}
+function hideGameEnd() { $("gameEnd").style.display = "none"; }
+
+function summary(list) {
+  const w = list.filter(g => g.result === "win").length, l = list.filter(g => g.result === "loss").length;
+  const d = list.length - w - l;
+  const decided = w + l;
+  return { n: list.length, w, l, d, rate: decided ? Math.round(100 * w / decided) : null,
+    chips: list.reduce((s, g) => s + (g.chips || 0), 0) };
+}
+const fmtChips = v => (v > 0 ? "+" : "") + v.toLocaleString("en-US");
+function renderStats() {
+  const rows = [["Total", games], ["Vs. House", games.filter(g => g.opp === "haus")], ["Vs. players", games.filter(g => g.opp === "spieler")]];
+  const all = summary(games);
+  $("statsSummary").textContent = all.n ? `· ${all.w}W ${all.l}L${all.d ? " " + all.d + "D" : ""} · ${all.rate === null ? "–" : all.rate + " %"} · ${fmtChips(all.chips)} chips` : "· no games yet";
+  $("statsTable").innerHTML = `<tr><th></th><th>Games</th><th>W / L / D</th><th>Win rate</th><th>Chips</th></tr>` +
+    rows.map(([name, list]) => { const s = summary(list);
+      return `<tr><td>${name}</td><td class="num">${s.n}</td><td class="num">${s.w} / ${s.l} / ${s.d}</td>
+        <td class="num">${s.rate === null ? "–" : s.rate + " %"}</td><td class="num">${fmtChips(s.chips)}</td></tr>`; }).join("");
+  // Serie und letzte Spiele
+  let streak = 0, kind = null;
+  for (let i = games.length - 1; i >= 0; i--) {
+    const r = games[i].result; if (r === "draw") continue;
+    if (kind === null) kind = r; if (r !== kind) break; streak++;
+  }
+  $("streak").textContent = streak ? `Current streak: ${streak} ${kind === "win" ? (streak === 1 ? "win" : "wins") : (streak === 1 ? "loss" : "losses")} in a row.` : "";
+  const last = games.slice(-10).reverse();
+  $("lastGames").innerHTML = last.length ? last.map((g, i) => {
+    const idx = games.length - 1 - i;
+    const d = new Date(g.t);
+    return `<li><span class="tag ${g.result === "win" ? "ok" : g.result === "loss" ? "warn" : ""}">${RESULT_TXT[g.result]}</span>
+      ${g.opp === "haus" ? "House" : "Player"} · ${g.my} : ${g.their} · ${fmtChips(g.chips)} chips ·
+      ${d.toLocaleDateString("en-GB")} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+      <button class="del" data-i="${idx}" title="Delete entry">×</button></li>`; }).join("") : `<li class="note">No games recorded yet.</li>`;
+  document.querySelectorAll("#lastGames .del").forEach(b => b.onclick = () => {
+    games.splice(+b.dataset.i, 1); saveGames(); renderStats(); });
+}
+
+// Debug-Overlay: Erkennungsrahmen + Empfehlung an den Server, overlay.py legt sie übers Spielfenster
+let overlayRes = null, overlayTimer = null;
+$("framesOn").checked = localStorage.getItem("portau-frames") === "1";
+$("framesOn").addEventListener("change", () => localStorage.setItem("portau-frames", $("framesOn").checked ? "1" : "0"));
+$("framesClear").addEventListener("click", () => {
+  if (!confirm("Delete all collected frames from the frames/ folder?")) return;
+  fetch("/frame/clear", { method: "POST", body: "{}" }).then(r => r.json()).then(framesInfo).catch(() => {});
+});
+fetch("/frame").then(r => r.ok ? r.json() : null).then(framesInfo).catch(() => {});
+$("overlayOn").checked = localStorage.getItem("portau-overlay") === "1";
+$("overlayOn").addEventListener("change", () => {
+  localStorage.setItem("portau-overlay", $("overlayOn").checked ? "1" : "0");
+  if ($("overlayOn").checked) sendOverlay(); else postOverlay({ on: false });
+});
+function postOverlay(data) {
+  fetch("/overlay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).catch(() => {});
+}
+function sendOverlay(res) {
+  if (res) overlayRes = res;
+  if (!$("overlayOn").checked || overlayTimer) return;
+  overlayTimer = setTimeout(() => {   // höchstens 5× pro Sekunde
+    overlayTimer = null;
+    const r = overlayRes, items = [];
+    if (r) for (const e of r.board.concat(r.my, r.opp)) {
+      const b = e.state === "empty" ? e.box.win : e.box;
+      if (!b) continue;
+      let label = "";
+      if (e.pos === "board") label = e.state === "card" ? NAMES[e.idx] : e.state === "joker" ? "★" : "";
+      else if (e.state === "card") label = NAMES[e.label] + (e.pos === "my" && e.gap && state.locked.includes(e.label) ? " ↻" : "");
+      else if (e.state === "pending") label = "?";
+      if (e.state === "empty" && e.pos !== "board") continue;
+      items.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, label,
+        color: e.state === "empty" ? "#777777" : e.state === "pending" ? "#d9a441" : e.unsure ? "#e06c6c" : "#4cb782",
+        width: e.state === "empty" ? 1 : 2 });
+    }
+    // empfohlener Zug: Karte und Zielfeld (bzw. Tauschstapel) kräftig orange hervorheben
+    if (r && lastBest && state.turn === "me") {
+      const HL = "#ff9f1a";
+      const cand = r.my.filter(e => e.state === "card" && e.label === lastBest.card);
+      const card = (lastBest.trade && cand.find(e => !state.locked.includes(e.label))) || cand[0];
+      if (card) items.push({ ...card.box, x0: card.box.x0 - 6, y0: card.box.y0 - 6, x1: card.box.x1 + 6, y1: card.box.y1 + 6,
+        color: HL, width: 4, label: "", hl: true });
+      const target = lastBest.trade ? TRADE_PILE : (r.board[lastBest.slot - 1] || {}).box;
+      if (target) {
+        const t = target.win && r.board[lastBest.slot - 1].state === "empty" ? target.win : target;
+        items.push({ x0: t.x0 - 4, y0: t.y0 - 4, x1: t.x1 + 4, y1: t.y1 + 4, color: HL, width: 4, label: "", hl: true });
+      }
+    }
+    const best = $("result").querySelector(".result-best");
+    // Text ohne Knöpfe („Make move“, „Calculate anyway“ …) – die sind im Overlay nicht klickbar
+    const src = (best || $("result")).cloneNode(true);
+    src.querySelectorAll("button, style").forEach(b => b.remove());
+    const text = (best ? src.textContent : src.textContent.trim().split("\n")[0]).replace(/\s+/g, " ").trim();
+    const status = [state.turn === "me" ? "your turn" : state.turn === "opp" ? "opponent's turn" : "",
+      state.locked.length ? "locked: " + state.locked.map(c => NAMES[c]).join(" ") : "",
+      tauActive() ? "log ✓" : ""].filter(Boolean).join(" · ");
+    const why = best && lastReason ? "Why: " + lastReason : "";
+    postOverlay({ on: true, t: Date.now(), items, text: why ? text + "\n" + why : text, status });
+  }, 200);
+}
+
+function drawPreview(res) {
+  sendOverlay(res);
+  const pv = $("preview"); pv.style.display = "block";
+  pv.width = 1000; pv.height = Math.round(1000 * V.REF_H / V.REF_W);
+  const ctx = pv.getContext("2d");
+  ctx.drawImage(res.canvas, 0, 0, pv.width, pv.height);
+  const k = pv.width / V.REF_W;
+  ctx.font = "bold 13px system-ui"; ctx.lineWidth = 2;
+  const all = res.board.concat(res.my, res.opp);
+  for (const e of all) {
+    const b = e.state === "empty" ? e.box.win : e.box;
+    ctx.strokeStyle = e.state === "empty" ? "rgba(150,150,150,.5)" : e.state === "pending" ? "#d9a441" : e.unsure ? "#e06c6c" : "#4cb782";
+    ctx.strokeRect(b.x0 * k, b.y0 * k, (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
+    let lab = "";
+    if (e.pos === "board") lab = e.state === "card" ? NAMES[e.idx] : e.state === "joker" ? "★" : "";
+    else if (e.state === "card") lab = NAMES[e.label];
+    if (lab) {
+      ctx.fillStyle = "rgba(0,0,0,.75)"; ctx.fillRect(b.x0 * k, b.y1 * k - 16, ctx.measureText(lab).width + 8, 16);
+      ctx.fillStyle = "#fff"; ctx.fillText(lab, b.x0 * k + 4, b.y1 * k - 4);
+    }
+  }
+}
+
+function renderDetected(res) {
+  const el = $("detected"); el.innerHTML = "";
+  for (const [key, title] of [["my", "Your hand"], ["opp", "Opponent"]]) {
+    const g = document.createElement("div"); g.className = "detgroup";
+    g.innerHTML = `<span>${title}</span>`;
+    res[key].forEach(e => {
+      const d = document.createElement("div"); d.className = "det" + (e.unsure ? " unsure" : "");
+      const c = document.createElement("canvas"); c.width = 92; c.height = 124;
+      const b = e.state === "empty" ? e.box.win : e.box;
+      c.getContext("2d").drawImage(res.canvas, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 0, 0, 92, 124);
+      const sel = document.createElement("select");
+      sel.innerHTML = `<option value="0">empty</option>` +
+        [...Array(14).keys()].map(i => `<option value="${i + 1}">${NAMES[i + 1]}</option>`).join("");
+      if (e.state === "pending") sel.innerHTML = `<option value="-1">…</option>` + sel.innerHTML;
+      sel.value = e.state === "card" ? String(e.label) : e.state === "pending" ? "-1" : "0";
+      sel.title = e.dist !== undefined ? `Distance ${e.dist.toFixed(3)}` : "";
+      sel.onchange = () => {
+        const v = +sel.value;
+        if (v > 0 && e.feat) V.learn(e.feat, v, "user", key);
+        if (v > 0 && e.cf) V.learnCorner(e.cf, v, "user", key);
+        updateLearnedInfo(); skipTrack = true; userCorrected = true;
+        handMemory = { my: [], opp: [] };   // Korrektur: gemerkte (falsche) Erkennung verwerfen
+        if (lastSource) processSource(lastSource, true);
+      };
+      d.appendChild(c); d.appendChild(sel); g.appendChild(d);
+    });
+    el.appendChild(g);
+  }
+}
+
+// Karten, die seit dem letzten Bild am selben Platz unverändert aussehen, behalten ihre sichere
+// Erkennung (verhindert, dass eine liegende Karte von Bild zu Bild anders gelesen wird)
+const STABLE_D = 0.035;
+let handMemory = { my: [], opp: [] };
+function stabilize(res) {
+  for (const key of ["my", "opp"]) res[key].forEach((e, i) => {
+    const m = handMemory[key][i];
+    if (!m || !e.feat || e.feat.type !== m.feat.type) return;
+    if (V.featDist(e.feat, m.feat) >= STABLE_D) return;
+    e.state = "card"; e.label = m.label; e.unsure = false; e.dist = 0;
+    res.pending = res.pending.filter(p => p !== e);
+  });
+}
+function rememberHands(res) {
+  for (const key of ["my", "opp"]) handMemory[key] = res[key].map(e =>
+    e.state === "card" && !e.unsure && e.feat ? { feat: e.feat, label: e.label } : null);
+}
+
+// Mit Log: eine Hand ändert sich nur, wenn ihr Spieler einen Zug macht (Legen, Tausch, alles tauschen).
+// Zwischen zwei solchen Zügen entscheidet je Handposition die Mehrheit aller Bilder – einzelne
+// Fehllesungen (z. B. Dame/Bube im Wechsel) ändern die Hand und die Empfehlung dann nicht mehr.
+const VOTE_DECAY = 0.7, VOTE_MARGIN = 1;   // gleitende Mehrheit: Abklingfaktor je Bild, nötiger Vorsprung
+let handVotes = null;
+function voteHands(res) {
+  if (!tauActive()) { handVotes = null; return; }
+  const g = TAU.game, now = Date.now();
+  if (!handVotes || handVotes.game !== g)
+    handVotes = { game: g, ev: { me: -1, opp: -1 }, v: { my: [], opp: [] }, shape: {} };
+  for (const [key, w] of [["my", "me"], ["opp", "opp"]]) {
+    const n = g.ev[w].length;
+    const shape = res[key].map(e => e.state === "card" ? 1 : 0).join("");
+    if (n !== handVotes.ev[w]) { handVotes.ev[w] = n; handVotes.v[key] = []; }
+    else if (shape !== handVotes.shape[key]) handVotes.v[key] = [];   // Kartenzahl/Plätze geändert: neu zählen
+    handVotes.shape[key] = shape;
+    res[key].forEach((e, i) => {
+      if (e.state !== "card") return;
+      let slot = handVotes.v[key][i];
+      // liegt an diesem Platz sichtbar eine andere Karte als zuletzt (z. B. Joker gelegt, 3 nachgezogen,
+      // bevor bzw. nachdem das Log den Zug meldet), zählen die alten Stimmen nicht mehr. Dieselbe Karte
+      // ändert sich von Bild zu Bild um < 0.05, verschiedene Karten liegen ≥ 0.3 auseinander.
+      if (slot && e.feat && (!slot.feat || slot.feat.type !== e.feat.type || V.featDist(slot.feat, e.feat) > 0.15)) slot = null;
+      if (!slot) slot = handVotes.v[key][i] = { n: {}, win: null };
+      if (e.feat) slot.feat = e.feat;
+      const v = slot.n;
+      // gleitende Mehrheit: ältere Bilder zählen weniger. Gewechselt wird nur mit deutlichem Vorsprung –
+      // 50:50-Flackern ändert nichts, eine dauerhaft andere Lesung setzt sich nach ~3 Bildern durch
+      for (const l in v) v[l] *= VOTE_DECAY;
+      v[e.label] = (v[e.label] || 0) + (e.unsure ? 0.5 : 1);
+      let best = slot.win ?? e.label;
+      if (v[best] === undefined) v[best] = 0;
+      for (const l in v) if (v[l] > v[best] + VOTE_MARGIN) best = +l;
+      slot.win = best;
+      // zwei Lesungen etwa gleich oft: einmal die KI als Schiedsrichter fragen
+      if (!slot.asked && Object.values(v).filter(x => x > 0.9).length >= 2 && $("kiOn").checked && !kiBusy && now - kiFailedAt > 30000) {
+        slot.asked = true; kiBusy = true;
+        V.askModel(res, [e], kiConfig()).then(([lab]) => {
+          kiBusy = false;
+          if (lab) { v[lab] = (v[lab] || 0) + 3; slot.win = lab; }
+          if (lastSource) processSource(lastSource, true);
+        }).catch(err => { kiBusy = false; kiFailedAt = Date.now(); kiError = err.message; });
+      }
+      if (best !== e.label) { e.label = best; e.unsure = false; res.pending = res.pending.filter(p => p !== e); }
+    });
+  }
+}
+
+// ---- Trainingsbilder sammeln (vorübergehend) ----
+// Gespeichert wird nur, wenn sich das Erkannte ändert oder eine Karte unsicher ist, höchstens alle 1,5 s.
+let frameSig = null, frameAt = 0, frameBusy = false;
+const frameCanvas = document.createElement("canvas");
+function framesInfo(d) {
+  $("framesInfo").textContent = d && d.count ? `· ${d.count} saved (${d.mb} MB)` : "";
+  $("framesClear").style.display = d && d.count ? "" : "none";
+}
+function saveFrame(source, res) {
+  if (!$("framesOn").checked || !statsViaServer || frameBusy) return;
+  const lab = e => e.state === "empty" ? "" : (e.state === "joker" ? "J" : (e.label ?? "?")) + (e.corner && !e.corner.sure ? "?" : "");
+  const sig = [res.my.map(lab), res.opp.map(lab), res.board.map(lab)].join("|");
+  const unsure = res.pending.length > 0 || res.my.concat(res.opp).some(e => e.corner && !e.corner.sure);
+  const now = Date.now();
+  if (now - frameAt < 1500 || (sig === frameSig && !(unsure && now - frameAt > 5000))) return;
+  frameSig = sig; frameAt = now;
+  const w = source.videoWidth || source.naturalWidth || source.width, h = source.videoHeight || source.naturalHeight || source.height;
+  frameCanvas.width = w; frameCanvas.height = h;
+  frameCanvas.getContext("2d").drawImage(source, 0, 0, w, h);
+  const g = TAU.game;
+  const meta = { t: new Date().toISOString(), size: [w, h],
+    seen: { my: res.my.map(e => ({ label: e.label, state: e.state, sure: !!(e.corner && e.corner.sure), src: e.src, gap: !!e.gap })),
+      opp: res.opp.map(e => ({ label: e.label, state: e.state, sure: !!(e.corner && e.corner.sure), src: e.src })),
+      board: res.board.map(e => ({ label: e.label, state: e.state })) },
+    used: { my: state.my, opp: state.opp, board: state.board, turn: state.turn, locked: state.locked },
+    log: g ? { board: g.board, score: g.score, trades: g.trades, turn: g.turn, last: g.last, ev: g.ev } : null };
+  frameBusy = true;
+  fetch("/frame", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ img: frameCanvas.toDataURL("image/jpeg", 0.95), meta }) })
+    .then(r => r.json()).then(framesInfo).catch(() => {}).finally(() => { frameBusy = false; });
+}
+function processSource(source, force) {
+  let res;
+  try { res = V.analyse(source); } catch (e) { setStatus("Recognition error: " + e.message, "err"); return; }
+  lastRes = res; lastSource = source;
+  drawPreview(res);
+  if (!res.valid) {
+    const bn = V.bannerCheck(res);
+    if (bn.banner) { handleBanner(res, bn); return; }
+    setStatus(res.aspectOk ? "No Portau table detected." :
+      `No Portau table detected – the image is ${res.size[0]}×${res.size[1]} pixels, 21:9 expected.`, "err");
+    return;
+  }
+  bannerHandled = false;   // Tisch wieder da: nächstes Ergebnis-Banner darf eingetragen werden
+  // Spielbeginn (höchstens 3 Felder belegt): für dieses Spiel ist noch nichts eingetragen
+  if (res.board.filter(e => e.state !== "empty").length <= 3) recordedThisGame = false;
+  const learnedNow = V.autoLearn(res);
+  if (learnedNow) { res = V.analyse(source); lastRes = res; updateLearnedInfo(); }
+  stabilize(res);
+  saveFrame(source, res);
+
+  // Unsichere Karten: KI lesen lassen (Ergebnis wird als Vorlage gespeichert).
+  // Bis die Antwort da ist, wird mit der besten Vermutung vorläufig gerechnet.
+  let kiNote = "";
+  if (res.pending.length) {
+    const kiUsable = $("kiOn").checked && Date.now() - kiFailedAt > 30000;
+    if (kiUsable && !kiBusy) {
+      kiBusy = true;
+      const pend = res.pending, t0 = Date.now();
+      V.askModel(res, pend, kiConfig()).then(labels => {
+        pend.forEach((e, i) => V.learn(e.feat, labels[i], "ki", e.pos));
+        kiBusy = false; lastKiMs = Date.now() - t0; updateLearnedInfo();
+        skipTrack = true;
+        if (lastSource) processSource(lastSource, !liveStream);
+      }).catch(err => {
+        kiBusy = false; kiFailedAt = Date.now(); kiError = err.message;
+        if (lastSource) processSource(lastSource, !liveStream);
+      });
+    }
+    if (kiBusy) kiNote = ` – AI is reading ${res.pending.length} card(s), recommendation is provisional`;
+    else if (Date.now() - kiFailedAt <= 30000) kiNote = ` – AI unreachable (${kiError}), uncertain cards estimated`;
+    else kiNote = ` – ${res.pending.length} card(s) estimated`;
+    res.provisional = true;
+    V.resolveByGuess(res);
+  }
+  voteHands(res);
+  renderDetected(res);
+  rememberHands(res);
+  // „?“ = vorläufig: wird eine Vermutung von der KI bestätigt, gilt das als neuer Stand
+  // und wird übernommen (sonst bliebe es für immer bei der vorläufigen Fassung)
+  res.turn = V.turnOf(res);   // „PLAYING“/„WAITING“ unter den Porträts
+  const sig = sigOf(res) + (res.provisional ? "?" : "");
+  const turnTxt = res.turn === "me" ? " · your turn" : res.turn === "opp" ? " · opponent's turn" : "";
+  setStatus(`Table detected${turnTxt}${kiNote}` +
+    (!kiNote && lastKiMs ? ` (last AI request ${(lastKiMs / 1000).toFixed(1)} s)` : "") + ".",
+    kiNote ? (kiNote.includes("unreachable") ? "err" : "") : "ok");
+  // live: erst übernehmen, wenn zwei Bilder hintereinander gleich erkannt wurden
+  // Kippt eine knappe Karte von Bild zu Bild, wären nie zwei Bilder gleich – dann nach 3 Bildern ohne
+  // Übernahme trotzdem das aktuelle nehmen (sonst bleibt z. B. die Hand leer)
+  framesSinceApply = sig === appliedSig ? 0 : framesSinceApply + 1;
+  if (force || !liveStream || (sig === lastSig && sig !== appliedSig) || framesSinceApply >= 3) {
+    framesSinceApply = 0;
+    // Punkte/Tausche nur aus sicheren Erkennungen mitzählen (KI-Korrekturen sind keine Spielzüge)
+    lastProvisional = !!res.provisional;
+    appliedSig = sig; applyRecognition(res);
+  } else if (gapLock(res)) update();
+  lastSig = sig;
+}
+
+function loadImageFile(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  const img = new Image();
+  img.onload = () => { stopLive(); processSource(img, true); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(file);
+}
+
+let liveStream = null, liveTimer = null, video = null;
+async function startLive() {
+  try {
+    liveStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false });
+  } catch (e) { setStatus("Screen sharing cancelled.", "err"); return; }
+  video = document.createElement("video"); video.muted = true; video.srcObject = liveStream;
+  await video.play();
+  liveStream.getVideoTracks()[0].onended = stopLive;
+  $("liveBtn").textContent = "Stop live"; $("liveBtn").className = "live";
+  appliedSig = null; lastSig = null;
+  // jede Sekunde ein Bild prüfen (übernommen wird nach zwei gleichen Bildern). Der Takt kommt aus einem
+  // Worker: Zeitgeber der Seite selbst bremst der Browser stark, sobald das Fenster verdeckt ist (Warframe vorn).
+  liveTimer = tickWorker(1000, liveFrame);
+}
+function liveFrame() { if (liveStream && video && video.videoWidth) processSource(video, false); }
+function tickWorker(ms, fn) {
+  try {
+    const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms});`], { type: "text/javascript" }));
+    const w = new Worker(url); w.onmessage = fn;
+    return { stop: () => { w.terminate(); URL.revokeObjectURL(url); } };
+  } catch (e) { const id = setInterval(fn, ms); return { stop: () => clearInterval(id) }; }
+}
+// Neuer Zug im Log: sofort zwei Bilder kurz hintereinander lesen, statt auf den nächsten Takt zu warten
+let burstTimer = null;
+function frameBurst() {
+  if (!liveStream || burstTimer) return;
+  liveFrame();
+  burstTimer = setTimeout(() => { burstTimer = null; liveFrame(); }, 350);
+}
+function stopLive() {
+  if (liveTimer) liveTimer.stop(); liveTimer = null;
+  if (liveStream) liveStream.getTracks().forEach(t => t.stop());
+  liveStream = null;
+  $("liveBtn").textContent = "Share game window (live)"; $("liveBtn").className = "primary";
+}
+// Alles neu einlesen und neu rechnen: Mehrheits-Stimmen, Handgedächtnis und gemerkte Stellung verwerfen,
+// dann das aktuelle Bild (live: neues Bild vom Stream) wie ein frisch geladenes behandeln.
+function reread(user) {
+  handVotes = null; handMemory = { my: [], opp: [] };
+  appliedSig = null; lastSig = null; framesSinceApply = 0; computedSig = null;
+  const src = liveStream && video && video.videoWidth ? video : lastSource;
+  if (!src) { if (user) setStatus("Nothing to read yet – share the game window or load a screenshot.", "err"); return; }
+  processSource(src, true);
+  compute();
+}
+function updateLearnedInfo() { $("learnedInfo").textContent = `${V.learnedCount()} learned templates, ${V.cornerCount()} learned rank corners saved.`; }
+
+$("liveBtn").onclick = () => liveStream ? stopLive() : startLive();
+$("fileBtn").onclick = () => $("fileInput").click();
+$("rereadBtn").onclick = () => reread(true);
+$("fileInput").onchange = e => loadImageFile(e.target.files[0]);
+document.addEventListener("paste", e => {
+  const item = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith("image/"));
+  if (item) loadImageFile(item.getAsFile());
+});
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); loadImageFile(e.dataTransfer.files[0]); });
+$("forgetBtn").onclick = () => { V.forget(); handMemory = { my: [], opp: [] }; updateLearnedInfo(); if (lastSource) processSource(lastSource, true); };
+
+document.querySelectorAll(".handhead .edit").forEach(b => b.onclick = () => {
+  const pk = $(b.dataset.for); pk.hidden = !pk.hidden; b.textContent = pk.hidden ? "Edit" : "Done"; });
+$("depth").onchange = compute;
+$("thinkTime").onchange = compute;
+$("swapsLeft").oninput = compute;
+$("myScore").oninput = compute;
+$("reset").onclick = () => {
+  state.board = Array(14).fill(EMPTY); state.my = []; state.opp = [];
+  newGame(); update();
+};
+for (const r of ["win", "loss", "draw"]) $("end-" + r).onclick = () => recordGame(r);
+$("end-skip").onclick = hideGameEnd;
+// "Add manually" trägt beliebige (auch frühere) Spiele ein und sperrt das laufende Spiel nicht
+document.querySelectorAll(".addgame").forEach(b => b.onclick = () => { const f = recordedThisGame; recordGame(b.dataset.r); recordedThisGame = f; });
+try { $("oppType").value = localStorage.getItem("portau-opptype") || "haus"; } catch (e) {}
+$("oppType").onchange = () => { try { localStorage.setItem("portau-opptype", $("oppType").value); } catch (e) {} };
+loadGames();
+loadDraws();
+tauPoll();
+$("drawPanel").addEventListener("toggle", renderDraws);
+$("drawsExport").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(draws, null, 1)], { type: "application/json" }));
+  a.download = "portau-draws.json"; a.click();
+};
+updateLearnedInfo();
+update();
+if (location.protocol === "file:") {
+  setStatus("Opened as a file: AI reading won't work this way. Please start via Portau-Berater.cmd (http://localhost:8795).", "err");
+}
+</script>
+</body>
+</html>

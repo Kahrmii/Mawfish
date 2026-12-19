@@ -1,0 +1,6 @@
+# personal data – win-rate tracker, draw log and collected training frames stay local
+stats.json
+draws.json
+frames/
+*.tmp
+__pycache__/
