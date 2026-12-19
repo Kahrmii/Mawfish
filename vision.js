@@ -253,7 +253,20 @@
     if (!ks.length) return null;
     let label = +ks[0];
     const dist = by[ks[0]], other = ks.length > 1 ? by[ks[1]] : 1;
-    if (label === 11) label = cf.low > 0.75 ? J : 11;   // Joker ≥ 0.86, Bube ≤ 0.55 (Kunstbild reicht an den Rand)
+    // Bube oder Joker: das „J“ sieht gleich aus. Unter dem J steht beim Joker „OKER“ (Streifen fast voll),
+    // beim Buben das Farbsymbol und dann Kunstbild. Eindeutig: < 0.45 Bube, > 0.8 Joker. Dazwischen
+    // (gemessen: Buben bis 0.62, Joker ab 0.58) entscheidet die nächstliegende Bube- bzw. Joker-Vorlage.
+    if (label === 11) {
+      if (cf.low > 0.8) label = J;
+      else if (cf.low >= 0.45) {
+        let dJ = 1, dK = 1;
+        for (const t of cornerLearned.concat(cornerBuiltin)) {
+          if (t.label === 11) dJ = Math.min(dJ, cornerDist(cf, t));
+          else if (t.label === J) dK = Math.min(dK, cornerDist(cf, t));
+        }
+        if (dK < dJ) label = J;
+      }
+    }
     return { label, dist, other, sure: dist < CORNER_SURE && other - dist > CORNER_MARGIN };
   }
   // Neue Eckvorlage merken – nur wenn sie etwas Neues zeigt; je Rang und Stelle die neuesten 8
@@ -678,7 +691,7 @@
     for (const e of res.board) {
       if (!e.cf || (e.state !== "card" && e.state !== "joker")) continue;
       const label = e.state === "joker" ? J : e.idx;
-      if ((label === J) !== (e.cf.low > 0.75)) continue;
+      if (label === J ? e.cf.low < 0.45 : e.cf.low > 0.8) continue;   // Merkmal widerspricht klar
       const cc = cornerClassify(e.cf);
       if (cc && cc.sure && cc.label !== label) continue;
       learnCorner(e.cf, label, "board", "board");   // zählt nicht als neue Vorlage fürs Neu-Analysieren
