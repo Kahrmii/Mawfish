@@ -427,8 +427,8 @@ async function deepen(base, target, token) {
     const sc = { myScore: base.myScore, oppScore: base.oppScore };
     const tasks = moves.map((_, i) => ({ type: "values", board: base.board, my: base.my, oppHands, plies, indices: [i], ...sc }));
     if (base.swapsLeft > 0 && base.my.length) tasks.push({ type: "swaps", board: base.board, my: base.my, oppHands, plies, locked: base.locked, ...sc });
-    // freiwilliges „Trade all & end turn“ nur kurz vor Schluss (sonst nie sinnvoll und teuer)
-    const passIdx = base.my.length && E.emptyCount(base.board) <= 6 ? tasks.push({ type: "pass", board: base.board, my: base.my, oppHands, plies, ...sc }) - 1 : -1;
+    // „Trade all & end turn“ gibt das Spiel nur frei, wenn keine Karte spielbar ist (nicht freiwillig)
+    const passIdx = base.my.length && !moves.length ? tasks.push({ type: "pass", board: base.board, my: base.my, oppHands, plies, ...sc }) - 1 : -1;
     const progress = (d, n) => {
       if (token !== searchToken || !shown) return;
       $("deepNote").textContent = `Thinking ${plies} moves ahead … ${d}/${n} done`;

@@ -123,6 +123,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 out = {"exists": False, "offset": since, "lines": [], "error": str(e)}
             self._send(200, json.dumps(out).encode())
             return
+        if self.path == "/favicon.ico":   # Browser fragt danach – kein Icon vorhanden, kein Fehler loggen
+            self.send_response(204)
+            self.end_headers()
+            return
         if self.path == "/overlay":
             self._send(200, json.dumps(OVERLAY).encode())
             return
@@ -198,7 +202,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, fmt, *args):
-        if "/llm/" in (args[0] if args else "") and "/eelog" not in (args[0] if args else ""):
+        first = str(args[0]) if args else ""   # bei Fehlermeldungen ist args[0] ein HTTPStatus, kein Text
+        if "/llm/" in first and "/eelog" not in first:
             super().log_message(fmt, *args)
 
 
