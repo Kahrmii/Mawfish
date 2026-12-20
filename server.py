@@ -209,5 +209,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    print(f"Portau Advisor running at http://localhost:{PORT}  (AI: {LLM_BASE})")
+    print(f"Mawfish (Portau engine) running at http://localhost:{PORT}  (AI: {LLM_BASE})")
     http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

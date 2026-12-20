@@ -1,4 +1,6 @@
-# Portau Engine
+# Mawfish – a Portau engine
+
+Named after the Plains of Eidolon fish that scoops up everything smaller swimming by.
 
 A local move advisor for **Portau**, the card game in Warframe. It watches the game window,
 reads both hands and the board, and recommends the best move – optionally drawn straight over

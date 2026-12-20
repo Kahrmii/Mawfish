@@ -124,7 +124,7 @@ class Overlay:
                     bx = cv.bbox(t)
                     bg = cv.create_rectangle(bx[0] - 3, bx[1] - 1, bx[2] + 3, bx[3] + 1, fill="#111111", outline="")
                     cv.tag_lower(bg, t)
-        lines = [self.data.get("text", "")] if not stale else ["Portau overlay – waiting for recognition…"]
+        lines = [self.data.get("text", "")] if not stale else ["Mawfish – waiting for recognition…"]
         if not stale and self.data.get("status"):
             lines.append(self.data["status"])
         msg = "\n".join(l for l in lines if l)
