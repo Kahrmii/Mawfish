@@ -65,4 +65,5 @@ Environment variables: `PORTAU_PORT`, `PORTAU_LLM`, `PORTAU_EELOG`, `PORTAU_STAT
 
 ## Disclaimer
 
-Yes, this can theoretically be used to gain an unfair advantage over other players. But given how much RNG is still involved and how useless chips still are, I think it's pretty safe to assume that there isn't any real advantage to be had here. Still, take the thing with a grain of salt and don't ruin other people's fun out there. Personally I just use it to collect data of cards drawn from the deck rn.
+Yes, this can theoretically be used to gain an unfair advantage over other players. But given how much RNG is still involved and how useless chips still are, I think it's pretty safe to assume that there isn't any real advantage to be had here. Still, take the thing with a grain of salt and don't ruin other people's fun out there. Personally I just use it to collect data of cards drawn from the deck right now.
+Also by that logic, AlecaFrame would give much more of an advantage due to how much it streamlines the trading process.
